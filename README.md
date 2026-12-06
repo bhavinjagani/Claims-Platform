@@ -1,5 +1,30 @@
 # ERISA Recovery Developer Challenge: Mini Claims CRM
 
+## Local setup
+
+### Backend
+
+```bash
+cd backend
+python3.12 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+python create_admin.py analyst password --name "Claims Analyst"
+uvicorn app.main:app --reload --port 8000
+```
+
+### Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Open `http://localhost:5173`. Sign in with the analyst account you created. Use **Import data** to load `accounts.csv`, `claims.csv`, `payments.csv`, and `activities.csv` in that order.
+
+API documentation: `http://localhost:8000/docs`
+
 This challenge **is** the application for our **Software Engineer, Claims Platform** opening. Build it, put it on GitHub, and send us the link.
 
 **Role:** [Software Engineer, Claims Platform](https://www.erisarecovery.com/careers/software-engineer), full-time and on-site in Plano, TX.<br>
