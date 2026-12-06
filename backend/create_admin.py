@@ -1,11 +1,9 @@
 import argparse
-from passlib.context import CryptContext
-
+from app.services.auth import pwd_context
 from app.database import SessionLocal, engine, Base
-from app.models import User
+from app.models import User, UserSession
 
 Base.metadata.create_all(bind=engine)
-pwd_context = CryptContext(schemes=["argon2"], deprecated="auto")
 
 parser = argparse.ArgumentParser(description="Create or reset a local analyst account")
 parser.add_argument("username")
@@ -21,6 +19,8 @@ try:
         user.password_hash = pwd_context.hash(args.password)
         user.display_name = args.name or user.display_name
         user.is_active = True
+        # A password reset signs the user out everywhere.
+        db.query(UserSession).filter_by(user_id=user.id).delete()
     else:
         db.add(User(username=username, display_name=args.name or args.username, password_hash=pwd_context.hash(args.password)))
     db.commit()

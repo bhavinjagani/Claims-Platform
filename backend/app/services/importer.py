@@ -6,7 +6,8 @@ from pathlib import Path
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
-from .models import Account, Payer, Claim, Payment, Activity
+from ..models import Account, Payer, Claim, Payment, Activity
+from .errors import NotFound
 
 
 def normalize_claim_number(value: str) -> str:
@@ -169,3 +170,18 @@ def import_activities(db: Session, path: str) -> dict:
                 created += 1
     db.commit()
     return {"created": created, "duplicates": duplicates}
+
+
+# The four hospital files, in the order they must be loaded.
+IMPORTERS = {
+    "accounts": import_accounts,
+    "claims": import_claims,
+    "payments": import_payments,
+    "activities": import_activities,
+}
+
+
+def import_file(db: Session, kind: str, path: str) -> dict:
+    if kind not in IMPORTERS:
+        raise NotFound("Unknown import type")
+    return IMPORTERS[kind](db, path)

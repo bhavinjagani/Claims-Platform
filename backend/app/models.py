@@ -1,9 +1,14 @@
-from datetime import date, datetime
+from datetime import UTC, date, datetime
 from decimal import Decimal
 from sqlalchemy import Date, DateTime, ForeignKey, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
+
+
+def utcnow() -> datetime:
+    """Current time as naive UTC. SQLite drops time zones, so every stored datetime is naive UTC."""
+    return datetime.now(UTC).replace(tzinfo=None)
 
 
 class Account(Base):
@@ -49,7 +54,7 @@ class Claim(Base):
     status: Mapped[str] = mapped_column(String(32), default="New")
     next_follow_up: Mapped[date | None] = mapped_column(Date, nullable=True)
     raw_claim_number: Mapped[str] = mapped_column(String(64))
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     date_flags: Mapped[str | None] = mapped_column(Text, nullable=True)
     payer: Mapped[Payer | None] = relationship()
 
@@ -86,4 +91,13 @@ class AuditLog(Base):
     claim_id: Mapped[int | None] = mapped_column(ForeignKey("claims.id"), nullable=True)
     action: Mapped[str] = mapped_column(String(100))
     request_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime, default=datetime.utcnow)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class UserSession(Base):
+    __tablename__ = "sessions"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    token_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime)
+    expires_at: Mapped[datetime] = mapped_column(DateTime)

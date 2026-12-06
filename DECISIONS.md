@@ -67,8 +67,9 @@ I read "Deadlines matter most; after that, the money still owed" as: every claim
 
 ## 3. Security and patient data
 
-- Every API route except sign-in and the health check requires a signed-in user, and a test checks that every other route refuses a request without a session.
-- There is no sign-up page; an admin creates analyst accounts with a command. Passwords are hashed with Argon2. The session lives in an httpOnly, SameSite cookie that expires after 8 hours.
+- Every API route except health, sign-in and sign-out requires a signed-in user. Routes are protected by default: they sit on a router that requires a session, and only those three are deliberately public. A test reads the route list from FastAPI and checks that every other route refuses a request with no cookie and with a forged one, so a new route can't be left open by accident.
+- There is no sign-up page; an admin creates analyst accounts with a command. Passwords are hashed with Argon2. A wrong username takes as long to reject as a wrong password, so response times don't reveal which usernames exist.
+- Sessions are kept on the server. The browser gets a random 256-bit token in an httpOnly, SameSite=Lax cookie (Secure in production via `COOKIE_SECURE`); the database stores only its SHA-256 hash, so a copy of the database can't be used to sign in. Sessions expire after 8 hours. Signing out deletes the session, so a copied cookie stops working at once; deactivating a user or resetting their password does the same. I chose this over signed cookies or JWTs because those can't be revoked before they expire.
 - An audit log records who viewed or changed each claim. Logs carry user, claim and request IDs, never note text or patient details.
 - The AI is configured only through `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY`. The model receives a de-identified summary of the claim, and all numbers are calculated by the app, not the model. If the model server is slow or down, the rest of the app keeps working.
 - `.env` is not committed; `.env.example` holds placeholders only.
@@ -88,6 +89,6 @@ I read "Deadlines matter most; after that, the money still owed" as: every claim
 - Claim assignment and per-analyst queues; the sample has no assignment data, so the worklist is shared.
 - Import payer remittance files (835/ERA) directly, so payments don't depend on a CSV export.
 - Large imports as background jobs, Postgres instead of SQLite, and access limited per hospital.
-- SSO with MFA, login rate limiting, and the ability to revoke sessions.
+- SSO with MFA, login rate limiting, and an admin screen to see and end active sessions.
 - An automated check that flags an AI summary contradicting the database (for example, "paid" while a balance is owed).
 - Ask the analysts whether deadlines should be grouped by week instead of in strict date order.

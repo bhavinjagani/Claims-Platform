@@ -1,11 +1,19 @@
 const API_URL = "http://localhost:8000/api";
 
+// App registers this so an expired or revoked session sends the user back to sign-in.
+let onUnauthorized: () => void = () => {};
+export function setUnauthorizedHandler(handler: () => void) {
+  onUnauthorized = handler;
+}
+
 async function request(path: string, options: RequestInit = {}) {
   const response = await fetch(`${API_URL}${path}`, {
     ...options,
     credentials: "include",
     headers: { "Content-Type": "application/json", ...options.headers }
   });
+  // /auth/me is the startup check (401 there just means "not signed in yet"); /auth/login 401 is a wrong password.
+  if (response.status === 401 && path !== "/auth/login" && path !== "/auth/me") onUnauthorized();
   if (!response.ok) {
     const body = await response.json().catch(() => ({}));
     throw new Error(body.detail || `Request failed (${response.status})`);

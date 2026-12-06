@@ -1,0 +1,21 @@
+"""Errors raised by services.
+
+Services don't know about HTTP. They raise these, and app/main.py turns each one
+into the right status code in one place, so routes never need try/except.
+"""
+
+
+class ServiceError(Exception):
+    """Base class. `message` is safe to show to the user."""
+
+    def __init__(self, message: str):
+        super().__init__(message)
+        self.message = message
+
+
+class NotFound(ServiceError):
+    """The requested record doesn't exist. Becomes 404."""
+
+
+class RuleViolation(ServiceError):
+    """The request breaks a business rule (e.g. final denial without a reason). Becomes 400."""

@@ -1,5 +1,5 @@
 import { FormEvent, useEffect, useState } from "react";
-import { api } from "./api";
+import { api, setUnauthorizedHandler } from "./api";
 
 type Claim = { id: number; account_id: string; claim_number: string; patient_ref: string; payer_name?: string; hospital_name?: string; status: string; expected_amount: number; billed_amount: number; appeal_deadline?: string; next_follow_up?: string; date_flags?: string };
 
@@ -12,13 +12,14 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
+  useEffect(() => setUnauthorizedHandler(() => { setUser(null); setPage("worklist"); setError("Your session has ended. Please sign in again."); }), []);
   useEffect(() => { api.me().then(setUser).catch(() => setUser(null)).finally(() => setLoading(false)); }, []);
   useEffect(() => { if (user) { api.claims().then(setClaims).catch((e) => setError(e.message)); api.dashboard().then(setDashboard).catch(() => {}); } }, [user]);
 
   async function login(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const data = new FormData(e.currentTarget);
-    try { setUser(await api.login(String(data.get("username")), String(data.get("password")))); }
+    try { setError(""); setUser(await api.login(String(data.get("username")), String(data.get("password")))); }
     catch (e: any) { setError(e.message); }
   }
 
