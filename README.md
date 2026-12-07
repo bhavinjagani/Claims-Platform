@@ -26,6 +26,16 @@ Open `http://localhost:5173` and sign in with the analyst account you created. T
 
 API documentation: `http://localhost:8000/docs`
 
+### AI summaries
+
+The AI uses any server that speaks the OpenAI Chat Completions API, set in `backend/.env` (start from a copy of the root `.env.example`). With [Ollama](https://ollama.com):
+
+```bash
+ollama pull llama3.1
+```
+
+The defaults (`LLM_BASE_URL=http://localhost:11434/v1`, `LLM_MODEL=llama3.1`) then work as they are. Without a model server the app still runs; the summary panels say the AI isn't available.
+
 This challenge **is** the application for our **Software Engineer, Claims Platform** opening. Build it, put it on GitHub, and send us the link.
 
 **Role:** [Software Engineer, Claims Platform](https://www.erisarecovery.com/careers/software-engineer), full-time and on-site in Plano, TX.<br>

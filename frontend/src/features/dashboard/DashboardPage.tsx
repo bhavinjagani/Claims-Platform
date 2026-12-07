@@ -1,7 +1,8 @@
 import { PageHeader } from "../../components/PageHeader";
 import { ErrorMessage, Loading } from "../../components/Status";
 import { compactMoney, longMonth, money, plural, shortMonth } from "../../lib/format";
-import { useDashboard } from "./api";
+import { AiPanel } from "../ai/AiPanel";
+import { useDashboard, useDashboardNarrative, useWriteDashboardNarrative } from "./api";
 import { Breakdown } from "./Breakdown";
 import { MonthlyChart } from "./MonthlyChart";
 import "./dashboard.css";
@@ -47,6 +48,8 @@ export default function DashboardPage() {
         </article>
       </section>
 
+      <DashboardNarrative />
+
       <section className="panel">
         <h2>Recovered by month</h2>
         <p className="muted small">Payments received in each month, last 12 months. Reversals count as negative.</p>
@@ -83,5 +86,17 @@ export default function DashboardPage() {
       </div>
     </div>
     </>
+  );
+}
+
+function DashboardNarrative() {
+  return (
+    <AiPanel
+      title="What the numbers say"
+      intro="Get a short explanation of this dashboard: how this month compares with last month, and where the money is coming from and still owed."
+      changed="Payments or claims have changed"
+      saved={useDashboardNarrative()}
+      write={useWriteDashboardNarrative()}
+    />
   );
 }

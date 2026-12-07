@@ -1,5 +1,6 @@
-import { useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { http } from "../../api/client";
+import type { AiText } from "../ai/types";
 
 /* Backend: schemas.DashboardOut. Money is an exact string. */
 export type MonthTotal = { month: string; recovered: string; payments: number };
@@ -20,10 +21,32 @@ export type DashboardData = {
   by_payer: PayerRow[];
 };
 
-export const dashboardKeys = { all: ["dashboard"] as const };
+export const dashboardKeys = {
+  all: ["dashboard"] as const,
+  totals: ["dashboard", "totals"] as const,
+  // Under "dashboard": anything that changes the money also rechecks whether the narrative is stale.
+  narrative: ["dashboard", "narrative"] as const,
+};
 
-export const dashboardApi = { get: () => http.get<DashboardData>("/dashboard") };
+export const dashboardApi = {
+  get: () => http.get<DashboardData>("/dashboard"),
+  narrative: () => http.get<AiText>("/dashboard/narrative"),
+  writeNarrative: () => http.post<AiText>("/dashboard/narrative"),
+};
 
 export function useDashboard() {
-  return useQuery({ queryKey: dashboardKeys.all, queryFn: dashboardApi.get });
+  return useQuery({ queryKey: dashboardKeys.totals, queryFn: dashboardApi.get });
+}
+
+/** The saved AI narrative. Reading it never calls the model. */
+export function useDashboardNarrative() {
+  return useQuery({ queryKey: dashboardKeys.narrative, queryFn: dashboardApi.narrative });
+}
+
+export function useWriteDashboardNarrative() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: dashboardApi.writeNarrative,
+    onSuccess: (narrative) => queryClient.setQueryData(dashboardKeys.narrative, narrative),
+  });
 }

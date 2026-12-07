@@ -182,6 +182,24 @@ class AuditLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
+class AiText(Base):
+    """The latest AI-written text for one subject (a claim, or the dashboard), kept so it isn't rewritten on every view.
+
+    `input_hash` covers the model name and the exact prompt: when the claim or the money changes,
+    the hash no longer matches and the text is shown as out of date.
+    """
+
+    __tablename__ = "ai_texts"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    subject: Mapped[str] = mapped_column(String(64), unique=True, index=True)  # "claim:60", "dashboard"
+    input_hash: Mapped[str] = mapped_column(String(64))
+    text: Mapped[str] = mapped_column(Text)
+    warnings: Mapped[list[str]] = mapped_column(JSON, default=list)
+    model: Mapped[str] = mapped_column(String(200))
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
 class UserSession(Base):
     __tablename__ = "sessions"
     id: Mapped[int] = mapped_column(primary_key=True)

@@ -1,8 +1,9 @@
 from fastapi import APIRouter
 
-from ...schemas import ClaimSummary, StatusChange, StatusChangeResult, StatusEventOut
+from ...schemas import AiTextOut, ClaimSummary, StatusChange, StatusChangeResult, StatusEventOut
 from ...services import claims as claims_service
 from ...services import rules
+from ...services.ai import claim_summary
 from ...services.clock import today_central
 from ...services.activities import list_activities
 from ...services.status import change_status, status_history
@@ -38,3 +39,15 @@ def update_status(claim_id: int, body: StatusChange, db: DbSession, user: Curren
     warnings = change_status(db, claim_id, body, user, today)
     (state,) = load_states(db, today, claim_ids=[claim_id])
     return StatusChangeResult(summary=to_summary(state), warnings=warnings)
+
+
+@router.get("/{claim_id}/ai-summary", response_model=AiTextOut)
+def get_ai_summary(claim_id: int, db: DbSession, user: CurrentUser):
+    """The saved AI summary, if any, and whether the claim changed since. Never calls the model."""
+    return claim_summary(db, claim_id, today_central(), user, write=False)
+
+
+@router.post("/{claim_id}/ai-summary", response_model=AiTextOut)
+def write_ai_summary(claim_id: int, db: DbSession, user: CurrentUser):
+    """Ask the model for a summary, unless the saved one is still current."""
+    return claim_summary(db, claim_id, today_central(), user, write=True)

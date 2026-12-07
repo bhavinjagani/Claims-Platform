@@ -6,7 +6,7 @@ from fastapi.responses import JSONResponse
 
 from .api.router import api_router
 from .database import Base, engine
-from .services.errors import Conflict, Forbidden, NotFound, RuleViolation
+from .services.errors import Conflict, Forbidden, NotFound, RuleViolation, Unavailable
 
 Base.metadata.create_all(bind=engine)
 
@@ -39,6 +39,11 @@ def forbidden(_: Request, exc: Forbidden):
 @app.exception_handler(Conflict)
 def conflict(_: Request, exc: Conflict):
     return JSONResponse(status_code=409, content={"detail": exc.message})
+
+
+@app.exception_handler(Unavailable)
+def unavailable(_: Request, exc: Unavailable):
+    return JSONResponse(status_code=503, content={"detail": exc.message})
 
 
 app.include_router(api_router)

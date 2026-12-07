@@ -181,3 +181,13 @@ class DashboardOut(BaseModel):
     by_month: list[MonthRow]  # last 12 months, oldest first, empty months included
     by_hospital: list[HospitalRecovery]  # every hospital, largest recovered first
     by_payer: list[PayerRecovery]  # every payer, largest recovered first
+
+
+class AiTextOut(BaseModel):
+    """An AI-written summary. `text` is None until someone asks for one."""
+
+    text: str | None = None
+    warnings: list[str] = []  # problems the app found by checking the text against the records
+    model: str | None = None
+    generated_at: datetime | None = None
+    stale: bool = False  # the records changed after this text was written

@@ -27,3 +27,7 @@ class Forbidden(ServiceError):
 
 class Conflict(ServiceError):
     """Someone else changed the record since the user loaded it. Becomes 409."""
+
+
+class Unavailable(ServiceError):
+    """Something outside the app (the AI model server) didn't answer. Becomes 503."""

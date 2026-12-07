@@ -1,0 +1,18 @@
+.ai-panel { display: flex; flex-direction: column; gap: 12px; }
+.ai-panel header { display: flex; align-items: center; gap: 8px; }
+.ai-panel h3 { margin: 0; }
+.ai-panel > p { margin: 0; }
+.ai-panel > button { align-self: flex-start; }
+.ai-badge {
+  font-size: 11px; font-weight: 700; letter-spacing: .04em; color: var(--accent);
+  background: var(--accent-soft); border-radius: 999px; padding: 2px 8px;
+}
+.ai-text { line-height: 1.6; white-space: pre-line; }
+.ai-footer { font-size: 12px; color: var(--ink-3); }
+.ai-stale { font-size: 13px; color: var(--ink-2); display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; }
+.ai-stale button.link { margin-top: 0; }
+.ai-warnings {
+  background: var(--warn-bg); border: 1px solid var(--warn-line); color: var(--warn-ink);
+  border-radius: 8px; padding: 10px 14px; font-size: 13px;
+}
+.ai-warnings ul { margin: 6px 0 0; padding-left: 18px; }

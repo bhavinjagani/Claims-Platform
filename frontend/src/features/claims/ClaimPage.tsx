@@ -3,7 +3,8 @@ import { PageHeader } from "../../components/PageHeader";
 import { ErrorMessage, Loading } from "../../components/Status";
 import { formatDate, money } from "../../lib/format";
 import { ActivityPanel } from "../activities/ActivityPanel";
-import { useClaim } from "./api";
+import { AiPanel } from "../ai/AiPanel";
+import { useClaim, useClaimAiSummary, useWriteClaimAiSummary } from "./api";
 import { StatusPanel } from "./StatusPanel";
 import type { ClaimDetail } from "./types";
 import "./claims.css";
@@ -33,6 +34,7 @@ export default function ClaimPage() {
         <div className="detail-grid">
           <div className="detail-main">
             <ClaimFacts data={data} />
+            <ClaimAiSummary claimId={claim.id} />
             <StatusPanel data={data} />
             <Payments data={data} />
           </div>
@@ -40,6 +42,18 @@ export default function ClaimPage() {
         </div>
       </section>
     </>
+  );
+}
+
+function ClaimAiSummary({ claimId }: { claimId: number }) {
+  return (
+    <AiPanel
+      title="Summary"
+      intro="Get a few sentences on what has happened with this claim, where the money stands and what to do next, written from its records and work log."
+      changed="The claim has changed"
+      saved={useClaimAiSummary(claimId)}
+      write={useWriteClaimAiSummary(claimId)}
+    />
   );
 }
 
