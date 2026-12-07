@@ -1,0 +1,11 @@
+/* Import screen */
+.import { display: grid; gap: 16px; }
+.import form { display: grid; gap: 12px; justify-items: start; }
+.import form p { color: var(--ink-3); margin: 0; max-width: 640px; }
+.report h3 { display: flex; gap: 10px; align-items: center; margin: 0 0 6px; }
+.report-failed { border-color: #e3a5a5; }
+.messages { margin-top: 10px; }
+.messages summary { cursor: pointer; font-weight: 700; }
+.messages.error summary { color: var(--danger-ink); }
+.messages.warning summary { color: #8a5a00; }
+.messages ul { margin: 8px 0 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }

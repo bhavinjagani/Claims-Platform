@@ -1,42 +1,19 @@
 import { FormEvent, useState } from "react";
-import { api } from "./api";
-import { formatDate } from "./ClaimLists";
+import { ErrorMessage } from "../../components/Status";
+import { formatDate, formatDateTime, isoDate } from "../../lib/format";
+import { useCorrectEntry, useLogWork } from "./api";
+import { ACTIVITY_TYPES, type Activity } from "./types";
+import "./activities.css";
 
-type Version = { revision: number; type: string; activity_date: string; text: string; written_by: string; written_at: string; replaced_by: string; replaced_at: string };
-export type Activity = {
-  id: number;
-  type: string;
-  activity_date: string;
-  text: string;
-  author: string;
-  imported: boolean;
-  revision: number;
-  edited_at: string | null;
-  edited_by: string | null;
-  follow_up_set_to: string | null;
-  can_edit: boolean;
-  earlier_versions: Version[];
-};
-
-const TYPES = ["Call", "Email", "Chat", "Note"];
-
-/** YYYY-MM-DD in the browser's time zone, offset by some days. */
-function isoDate(offsetDays = 0) {
-  const d = new Date();
-  d.setDate(d.getDate() + offsetDays);
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-}
-
-const when = (utc: string) => new Date(utc + "Z").toLocaleString();
-
-export function ActivityPanel({ claimId, activities, onChange }: { claimId: number; activities: Activity[]; onChange: () => void }) {
+/** The claim's work log: log a call, email, chat or note, and correct entries without losing the original. */
+export function ActivityPanel({ claimId, activities }: { claimId: number; activities: Activity[] }) {
   return (
     <aside className="panel activity-panel">
       <h3>Work log</h3>
-      <NewEntryForm claimId={claimId} onSaved={onChange} />
+      <NewEntryForm claimId={claimId} />
       <div className="timeline">
         {activities.length === 0 && <p className="muted">Nothing logged yet.</p>}
-        {activities.map((a) => <Entry key={a.id} claimId={claimId} activity={a} onSaved={onChange} />)}
+        {activities.map((a) => <Entry key={a.id} claimId={claimId} activity={a} />)}
       </div>
     </aside>
   );
@@ -45,7 +22,7 @@ export function ActivityPanel({ claimId, activities, onChange }: { claimId: numb
 function TypePicker({ value, onChange }: { value: string; onChange: (t: string) => void }) {
   return (
     <div className="type-picker" role="radiogroup" aria-label="Type">
-      {TYPES.map((t) => (
+      {ACTIVITY_TYPES.map((t) => (
         <button key={t} type="button" role="radio" aria-checked={value === t} className={value === t ? "on" : ""} onClick={() => onChange(t)}>
           {t}
         </button>
@@ -54,30 +31,20 @@ function TypePicker({ value, onChange }: { value: string; onChange: (t: string) 
   );
 }
 
-function NewEntryForm({ claimId, onSaved }: { claimId: number; onSaved: () => void }) {
+function NewEntryForm({ claimId }: { claimId: number }) {
+  const logWork = useLogWork(claimId);
   const [type, setType] = useState("Call");
   const [date, setDate] = useState(isoDate());
   const [text, setText] = useState("");
-  const [setFollowUp, setSetFollowUp] = useState(false);
-  const [followUp, setFollowUpDate] = useState(isoDate(14));
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [setsFollowUp, setSetsFollowUp] = useState(false);
+  const [followUp, setFollowUp] = useState(isoDate(14));
 
-  async function submit(e: FormEvent) {
+  function submit(e: FormEvent) {
     e.preventDefault();
-    setBusy(true);
-    setError("");
-    try {
-      await api.addActivity(claimId, { type, activity_date: date, text, next_follow_up: setFollowUp ? followUp : undefined });
-      setText("");
-      setSetFollowUp(false);
-      setDate(isoDate());
-      onSaved();
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setBusy(false);
-    }
+    logWork.mutate(
+      { type, activity_date: date, text, next_follow_up: setsFollowUp ? followUp : undefined },
+      { onSuccess: () => { setText(""); setSetsFollowUp(false); setDate(isoDate()); } },
+    );
   }
 
   return (
@@ -88,40 +55,34 @@ function NewEntryForm({ claimId, onSaved }: { claimId: number; onSaved: () => vo
       <div className="entry-options">
         <label>Date <input type="date" value={date} max={isoDate()} onChange={(e) => setDate(e.target.value)} required /></label>
         <label className="check">
-          <input type="checkbox" checked={setFollowUp} onChange={(e) => setSetFollowUp(e.target.checked)} /> Set next follow-up
+          <input type="checkbox" checked={setsFollowUp} onChange={(e) => setSetsFollowUp(e.target.checked)} /> Set next follow-up
         </label>
-        {setFollowUp && <input type="date" aria-label="Next follow-up" value={followUp} min={isoDate()} onChange={(e) => setFollowUpDate(e.target.value)} required />}
+        {setsFollowUp && <input type="date" aria-label="Next follow-up" value={followUp} min={isoDate()} onChange={(e) => setFollowUp(e.target.value)} required />}
       </div>
-      {error && <div className="alert">{error}</div>}
-      <button disabled={busy}>{busy ? "Saving…" : `Log ${type.toLowerCase()}`}</button>
+      {logWork.error && <ErrorMessage error={logWork.error} />}
+      <button disabled={logWork.isPending}>{logWork.isPending ? "Saving…" : `Log ${type.toLowerCase()}`}</button>
     </form>
   );
 }
 
-function Entry({ claimId, activity: a, onSaved }: { claimId: number; activity: Activity; onSaved: () => void }) {
+function Entry({ claimId, activity: a }: { claimId: number; activity: Activity }) {
+  const correct = useCorrectEntry(claimId, a.id);
   const [editing, setEditing] = useState(false);
   const [type, setType] = useState(a.type);
   const [date, setDate] = useState(a.activity_date);
   const [text, setText] = useState(a.text);
-  const [error, setError] = useState("");
 
   function startEditing() {
     setType(a.type);
     setDate(a.activity_date);
     setText(a.text);
-    setError("");
+    correct.reset();
     setEditing(true);
   }
 
-  async function save(e: FormEvent) {
+  function save(e: FormEvent) {
     e.preventDefault();
-    try {
-      await api.correctActivity(claimId, a.id, { type, activity_date: date, text, expected_revision: a.revision });
-      setEditing(false);
-      onSaved();
-    } catch (err: any) {
-      setError(err.message);
-    }
+    correct.mutate({ type, activity_date: date, text, expected_revision: a.revision }, { onSuccess: () => setEditing(false) });
   }
 
   if (editing) {
@@ -132,9 +93,9 @@ function Entry({ claimId, activity: a, onSaved }: { claimId: number; activity: A
           <textarea value={text} onChange={(e) => setText(e.target.value)} maxLength={5000} required />
           <label>Date <input type="date" value={date} max={isoDate()} onChange={(e) => setDate(e.target.value)} required /></label>
           <p className="muted small">The current version will be kept in this entry's history.</p>
-          {error && <div className="alert">{error}</div>}
+          {correct.error && <ErrorMessage error={correct.error} />}
           <div className="form-actions">
-            <button>Save correction</button>
+            <button disabled={correct.isPending}>{correct.isPending ? "Saving…" : "Save correction"}</button>
             <button type="button" className="secondary" onClick={() => setEditing(false)}>Cancel</button>
           </div>
         </form>
@@ -147,7 +108,7 @@ function Entry({ claimId, activity: a, onSaved }: { claimId: number; activity: A
       <span>
         {formatDate(a.activity_date)} · {a.author}
         {a.imported && <em className="tag">imported</em>}
-        {a.edited_by && <em className="tag" title={`Edited by ${a.edited_by} on ${when(a.edited_at!)}`}>edited</em>}
+        {a.edited_by && a.edited_at && <em className="tag" title={`Edited by ${a.edited_by} on ${formatDateTime(a.edited_at)}`}>edited</em>}
       </span>
       <strong>{a.type}</strong>
       <p>{a.text}</p>
@@ -159,7 +120,7 @@ function Entry({ claimId, activity: a, onSaved }: { claimId: number; activity: A
           {a.earlier_versions.map((v) => (
             <div key={v.revision} className="version">
               <span className="muted small">
-                {v.revision === 1 ? "Original" : `Version ${v.revision}`} by {v.written_by} · replaced by {v.replaced_by}, {when(v.replaced_at)}
+                {v.revision === 1 ? "Original" : `Version ${v.revision}`} by {v.written_by} · replaced by {v.replaced_by}, {formatDateTime(v.replaced_at)}
               </span>
               <div><strong>{v.type}</strong> · {formatDate(v.activity_date)}</div>
               <p>{v.text}</p>

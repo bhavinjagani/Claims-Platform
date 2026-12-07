@@ -84,6 +84,15 @@ I read "Deadlines matter most; after that, the money still owed" as: every claim
 - The AI is configured only through `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY`. The model receives a de-identified summary of the claim, and all numbers are calculated by the app, not the model. If the model server is slow or down, the rest of the app keeps working.
 - `.env` is not committed; `.env.example` holds placeholders only.
 
+## 3b. Frontend structure
+
+- Code is grouped by feature (`src/features/claims`, `worklist`, `activities`, `dashboard`, `imports`, `auth`). Each folder holds its types, its API calls and hooks, its pages and its CSS. A new screen means a new folder plus one line in `src/app/routes.tsx`.
+- Shared pieces live in `src/api/client.ts` (the one place that calls `fetch`), `src/lib/format.ts`, `src/components` and `src/styles/base.css`.
+- Server data goes through TanStack Query. Each feature defines its query keys, and each change says which data it makes stale (logging work refreshes the claim and the worklist; a status change also refreshes the dashboard; an import refreshes everything).
+- Pages load on demand, so adding screens doesn't slow the first load.
+- Search and filters live in the URL, so a filtered list or a claim can be bookmarked and shared.
+- In development Vite forwards `/api` to the backend, so the browser sees a single origin. `VITE_API_URL` points elsewhere when needed.
+
 ## 4. Assumptions
 
 - `created_at` is when the hospital's system produced that version of the claim.
@@ -102,4 +111,5 @@ I read "Deadlines matter most; after that, the money still owed" as: every claim
 - Database migrations with Alembic. Today the schema is created on startup, so a schema change means starting from an empty database.
 - SSO with MFA, login rate limiting, and an admin screen to see and end active sessions.
 - An automated check that flags an AI summary contradicting the database (for example, "paid" while a balance is owed).
+- Generate the frontend's API types from the backend's OpenAPI schema, so a renamed field fails the type check instead of the page.
 - Ask the analysts whether deadlines should be grouped by week instead of in strict date order.
