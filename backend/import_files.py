@@ -8,7 +8,8 @@ import argparse
 import logging
 from pathlib import Path
 
-from app.database import Base, SessionLocal, engine
+from app.database import SessionLocal
+from app.migrate import upgrade_database
 from app.models import User
 from app.services.importing import UploadedFile, import_files
 
@@ -18,7 +19,7 @@ parser.add_argument("--user", help="username to record as the importer (default:
 args = parser.parse_args()
 
 logging.basicConfig(level=logging.WARNING)
-Base.metadata.create_all(bind=engine)
+upgrade_database()
 db = SessionLocal()
 try:
     user = None

@@ -85,7 +85,7 @@ I read "Deadlines matter most; after that, the money still owed" as: every claim
 - The AI is configured only through `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY`. The model receives a de-identified summary of the claim, and all numbers are calculated by the app, not the model. If the model server is slow or down, the rest of the app keeps working.
 - `.env` is not committed; `.env.example` holds placeholders only.
 
-## 3c. AI
+## 4. AI
 
 - **Written on request, then saved.** Local models can take 10–30 seconds, so nothing is generated when a page opens. The analyst clicks **Write it**; the text is saved with a hash of the model name and the exact prompt, and everyone sees it until the claim (or, for the dashboard, the money) changes. Then it's marked out of date with an **Update it** link. Opening a page never calls the model.
 - **The app does the arithmetic.** The prompt holds facts already calculated: amounts, days left, the deadline, this month against last month, the largest amounts still owed. The model is told to use them as written and not to calculate. Payments come from the payments table only, so a promise in a note can't become money received.
@@ -94,7 +94,7 @@ I read "Deadlines matter most; after that, the money still owed" as: every claim
 - **No patient identifiers.** The patient reference is never sent, and patient references, dates of birth, member IDs and SSNs written into notes are replaced before the prompt is built. This catches the formats we've seen; a note in a new format could still slip through, so the model server should be one the company runs or has a BAA with.
 - **Any Chat Completions server.** One small client (`services/llm.py`) posts to `LLM_BASE_URL/chat/completions` with `LLM_MODEL` and `LLM_API_KEY`. It strips `<think>` blocks from reasoning models and retries without `temperature` if a model refuses it. If the server is down, slow or doesn't have the model, the panel says so in plain words (503) and the rest of the app works.
 
-## 3b. Frontend structure
+## 5. Frontend structure
 
 - Code is grouped by feature (`src/features/claims`, `worklist`, `activities`, `dashboard`, `imports`, `auth`). Each folder holds its types, its API calls and hooks, its pages and its CSS. A new screen means a new folder plus one line in `src/app/routes.tsx`.
 - Shared pieces live in `src/api/client.ts` (the one place that calls `fetch`), `src/lib/format.ts`, `src/components` and `src/styles/base.css`.
@@ -103,7 +103,13 @@ I read "Deadlines matter most; after that, the money still owed" as: every claim
 - Search and filters live in the URL, so a filtered list or a claim can be bookmarked and shared.
 - In development Vite forwards `/api` to the backend, so the browser sees a single origin. `VITE_API_URL` points elsewhere when needed.
 
-## 4. Assumptions
+## 6. Running it and changing the database
+
+- **One command.** `./start.sh` sets up what's missing (Python and Node packages, `.env`, the database, the first account, the sample data) and runs both servers. It only reinstalls packages when `requirements.txt` or `package-lock.json` changes, and it only loads the sample data into an empty database, so running it again is safe and takes under a second before the servers start. It's bash 3.2 compatible, because that's what macOS ships. Windows follows the manual steps in the README.
+- **Migrations with Alembic.** The app brings the schema up to date on startup, as do the command-line scripts. A database created before migrations existed has the same tables as the first migration, so it's marked as at that version instead of being rebuilt; no data is lost. A test builds a database from the migrations and compares it with the models, so a model change without a migration fails the build. Migrations use Alembic's batch mode, because SQLite can't alter most things in place. Running migrations on startup suits one instance on SQLite; with Postgres and several instances they'd run as a deploy step.
+- **Default sign-in.** The first run creates `analyst` / `password` so a reviewer can sign in straight away (`ANALYST_PASSWORD` changes it). This is for local use only; a real deployment would create accounts with `create_admin.py` and SSO.
+
+## 7. Assumptions
 
 - `created_at` is when the hospital's system produced that version of the claim.
 - Dates in the files carry no time zone; they are read as Central time (America/Chicago).
@@ -112,13 +118,12 @@ I read "Deadlines matter most; after that, the money still owed" as: every claim
 - Hospitals are loaded first; a claim for an unknown hospital is rejected with a message to import `accounts.csv`.
 - The 180 days are calendar days, not business days.
 
-## 5. What I would do with more time
+## 8. What I would do with more time
 
 - A screen to merge payer spellings, with suggested matches that a person confirms.
 - Claim assignment and per-analyst queues; the sample has no assignment data, so the worklist is shared.
 - Import payer remittance files (835/ERA) directly, so payments don't depend on a CSV export.
 - Large imports as background jobs, Postgres instead of SQLite, and access limited per hospital.
-- Database migrations with Alembic. Today the schema is created on startup, so a schema change means starting from an empty database.
 - SSO with MFA, login rate limiting, and an admin screen to see and end active sessions.
 - An automated check that flags an AI summary contradicting the database (for example, "paid" while a balance is owed).
 - Generate the frontend's API types from the backend's OpenAPI schema, so a renamed field fails the type check instead of the page.

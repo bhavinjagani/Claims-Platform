@@ -10,11 +10,12 @@ Times are Central. The request ID finds the matching lines in the app's logs.
 import argparse
 from datetime import UTC, timedelta
 
-from app.database import Base, SessionLocal, engine
+from app.database import SessionLocal
+from app.migrate import upgrade_database
 from app.models import AuditLog, Claim, User
 from app.services.clock import CENTRAL, now_utc
 
-Base.metadata.create_all(bind=engine)
+upgrade_database()
 
 parser = argparse.ArgumentParser(description="Show the audit log")
 parser.add_argument("--claim", help="claim as HOSPITAL/NUMBER, e.g. H04/7738390")

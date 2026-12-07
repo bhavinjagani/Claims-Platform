@@ -1,9 +1,10 @@
 import argparse
 from app.services.auth import pwd_context
-from app.database import SessionLocal, engine, Base
+from app.database import SessionLocal
+from app.migrate import upgrade_database
 from app.models import User, UserSession
 
-Base.metadata.create_all(bind=engine)
+upgrade_database()
 
 parser = argparse.ArgumentParser(description="Create or reset a local analyst account")
 parser.add_argument("username")

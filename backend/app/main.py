@@ -5,12 +5,12 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
 from .api.router import api_router
-from .database import Base, engine
+from .migrate import upgrade_database
 from .observability import RequestContextMiddleware, setup_logging
 from .services.errors import Conflict, Forbidden, NotFound, RuleViolation, Unavailable
 
 setup_logging()
-Base.metadata.create_all(bind=engine)
+upgrade_database()
 
 app = FastAPI(title="ERISA Claims Platform")
 app.add_middleware(

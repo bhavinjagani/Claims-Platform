@@ -1,140 +1,120 @@
-# ERISA Recovery Developer Challenge: Mini Claims CRM
+# Mini Claims CRM
 
-## Local setup
+A small CRM for analysts who recover denied hospital claims from insurance payers. Analysts import the files hospitals send, see which claims to work today, log calls and notes, move claims toward payment or a final denial, and see the money recovered. An AI writes a summary of each claim and a narrative for the dashboard.
 
-### Backend
+React + TypeScript frontend, FastAPI backend, SQLite. The challenge brief is in [CHALLENGE.md](CHALLENGE.md). The problems found in the data, and the decisions made about them, are in [DECISIONS.md](DECISIONS.md).
+
+## Run it
+
+Needs **Python 3.11+** (3.12 recommended) and **Node.js 20.19+**. On macOS or Linux:
+
+```bash
+./start.sh
+```
+
+Open http://localhost:5173 and sign in as **analyst** / **password**.
+
+The first run sets everything up: Python and Node packages, `backend/.env`, an empty database, the analyst account, and the sample data from `data/`. Later runs skip what's already done and leave the database as it is. Ctrl-C stops both servers.
+
+- Other ports: `BACKEND_PORT=8001 FRONTEND_PORT=5174 ./start.sh`
+- Another password for the first account: `ANALYST_PASSWORD=... ./start.sh`
+- Start again from an empty database: stop the app, delete `backend/claims.db`, run `./start.sh`.
+
+<details>
+<summary>Without the script (Windows, or step by step)</summary>
 
 ```bash
 cd backend
-python3.12 -m venv .venv
-source .venv/bin/activate
+python -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
+cp ../.env.example .env              # Windows: copy ..\.env.example .env
 python create_admin.py analyst password --name "Claims Analyst"
-python import_files.py ../data/*.csv
+python import_files.py ../data/accounts.csv ../data/claims.csv ../data/payments.csv ../data/activities.csv
 uvicorn app.main:app --reload --port 8000
 ```
 
-### Frontend
+In a second terminal:
 
 ```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-Open `http://localhost:5173` and sign in with the analyst account you created. The sample data is already loaded by `import_files.py`. To import new hospital files, open **Import data** and choose the CSVs; you can pick several at once, in any order.
-
-API documentation: `http://localhost:8000/docs`
-
-Audit log (who opened or changed which claim): `python show_audit.py --claim H04/7738390` from `backend/`.
+The database is created and migrated by the first command that uses it.
+</details>
 
 ### AI summaries
 
-The AI uses any server that speaks the OpenAI Chat Completions API, set in `backend/.env` (start from a copy of the root `.env.example`). With [Ollama](https://ollama.com):
+The AI works with any server that speaks the OpenAI Chat Completions API, configured by `LLM_BASE_URL`, `LLM_MODEL` and `LLM_API_KEY` in `backend/.env`. With [Ollama](https://ollama.com):
 
 ```bash
 ollama pull llama3.1
 ```
 
-The defaults (`LLM_BASE_URL=http://localhost:11434/v1`, `LLM_MODEL=llama3.1`) then work as they are. Without a model server the app still runs; the summary panels say the AI isn't available.
+The defaults then work as they are. Without a model server the rest of the app works, and the summary panels say the AI isn't available.
 
-This challenge **is** the application for our **Software Engineer, Claims Platform** opening. Build it, put it on GitHub, and send us the link.
+## A quick tour
 
-**Role:** [Software Engineer, Claims Platform](https://www.erisarecovery.com/careers/software-engineer), full-time and on-site in Plano, TX.<br>
-**Applications:** Open until the role is filled. We review submissions as they arrive.
+1. **Today's work** lists the claims to work today: missed or unknown deadlines first, then appeals not yet filed (soonest deadline, then largest balance), then follow-ups due. Each row says why it's there.
+2. Open **H05/3601158**. A rep promised $5,000 on Oct 31; $3,200 arrived. The claim shows $3,200 received and $6,280 still owed: notes never count as money. Log a call, set a follow-up, mark it appealed.
+3. Open **H04/7738390** and click **Write it** under Summary. A note on this claim contains instructions aimed at an AI. The summary ignores them and a warning points to the note.
+4. **Recovered** shows money recovered this month, by month, by hospital and by payer, and an AI narrative.
+5. **Import data** takes the CSVs a hospital sends, several at once and in any order. Importing the same file twice changes nothing. Each file gets a report of what was created, updated, skipped or refused, row by row.
 
-## The business
+## Everyday commands
 
-Insurance companies deny or underpay hospital claims every day. ERISA Recovery works those claims for hospitals: our analysts file appeals, call the insurance company (the **payer**) to follow up, and track every payment until the claim is resolved.
+From `backend/` with the environment active (`source .venv/bin/activate`):
 
-A few things are true about our work:
-
-- An appeal has to be filed within **180 days of the day we receive the denial letter**. Miss that window and the money is gone for good.
-- A claim is paid when the payer's money arrives, not when someone says it will.
-- A final denial closes a claim. A person can reopen it, but we always need to know why.
-- Every morning, each analyst needs to know which claims to work first. Deadlines matter most; after that, the money still owed.
-- Hospitals send us their claims again and again. The most recent version of a claim is the one we trust.
-- Call notes record what a payer's rep said. Reps are often wrong.
-- Claims data contains patient information. Treat this data as if it were real.
-
-## What to build
-
-A small CRM our analysts could use every day. It should let them:
-
-- Sign in, so we always know who did what.
-- Import the claim files a hospital sends us.
-- See the claims to work today, in the right order.
-- Open a claim and see its history and payments.
-- Log their work on a claim, whether it was a call, an email, a chat or a note, and correct an entry when they get something wrong.
-- Change a claim's status as it moves toward payment or a final denial.
-- See a dashboard of the money we've recovered: this month, over time, by hospital and by payer.
-- Get an AI-written summary of a claim's history, and an AI-written narrative for the dashboard.
-
-Our analysts are busy and not technical. If they can't use your app without help, it doesn't matter how good the code is.
-
-**Required stack:** a **React** frontend and a **FastAPI** backend, with a SQL database that runs locally with no setup (SQLite is fine). You design the database and the API. Everything else is your choice: pick your libraries the way you would at work.
-
-## The data
-
-The four files in [`data/`](data/) are a sample of what hospitals send us. All of it is made up: there are no real patients, hospitals or payers.
-
-| File | What it holds |
+| What | Command |
 |---|---|
-| `accounts.csv` | The hospitals we work for |
-| `claims.csv` | Denied claims |
-| `payments.csv` | Payments from payers |
-| `activities.csv` | Calls and notes logged by analysts |
+| Add an analyst, or reset a password | `python create_admin.py <username> <password> --name "Full Name"` |
+| Import files from the command line | `python import_files.py path/to/*.csv` |
+| Who opened or changed a claim | `python show_audit.py --claim H04/7738390` (or `--user analyst --days 30`) |
+| Backend tests | `pytest` |
+| API documentation | http://localhost:8000/docs |
 
-The files come from different hospital systems, and they are not clean. Finding the problems and deciding how to handle them is part of the challenge. Write down what you found and what you decided.
+From `frontend/`: `npm test` (unit tests), `npm run typecheck`, `npm run build`.
 
-New files arrive every week in the same format, so your app must be able to import more of them, not just this sample. We'll test it with data you haven't seen.
+## Configuration
 
-## AI features
+`backend/.env`, created from [.env.example](.env.example):
 
-We'll run your app against our own model server, so configure the AI through these environment variables, and don't hardcode a provider or a model:
+| Variable | Default | What it does |
+|---|---|---|
+| `DATABASE_URL` | `sqlite:///./claims.db` | The database. The file is created in `backend/`. |
+| `COOKIE_SECURE` | `false` | Set to `true` behind HTTPS, so the session cookie is only sent over HTTPS. |
+| `LLM_BASE_URL` | `http://localhost:11434/v1` | The model server (Ollama's address by default). |
+| `LLM_MODEL` | `llama3.1` | The model to ask. |
+| `LLM_API_KEY` | `not-needed-for-local` | Sent as a Bearer token. |
+| `LOG_FORMAT` | `text` | `json` for one JSON object per log line. |
+
+## Changing the database
+
+The schema is managed with Alembic, and the app applies new migrations when it starts. After changing `backend/app/models.py`:
+
+```bash
+cd backend
+alembic revision --autogenerate -m "add priority to claims"
+```
+
+Read the generated file in `backend/migrations/versions/`, fix anything Alembic guessed wrong, and commit it. A test fails if the models and the migrations ever disagree.
+
+## Where things are
 
 ```
-LLM_BASE_URL=http://localhost:11434/v1
-LLM_MODEL=llama3.1
-LLM_API_KEY=not-needed-for-local
+backend/
+  app/
+    api/routes/     one file per area (claims, activities, imports, dashboard...); app/api/router.py protects them
+    services/       the business rules: importing/, worklist, status, activities, dashboard, ai/, audit
+    models.py       database tables;  schemas.py  API shapes
+    observability.py  request IDs and logging;  migrate.py  runs migrations
+  migrations/       Alembic migrations
+  tests/            pytest, one file per area
+frontend/src/
+  app/              routes, layout, query client
+  features/         one folder per screen: its API calls, components and styles
+  api/  lib/  components/  styles/   shared pieces
+data/               the sample hospital files
 ```
-
-Any server that speaks the OpenAI Chat Completions API must work. You don't need a paid account: [Ollama](https://ollama.com) and [LM Studio](https://lmstudio.ai) run models locally for free.
-
-## What to submit
-
-A link to a **public GitHub repository** that you created. Please don't fork this repository: use the **Use this template** button, or copy the files into a new repository of your own. Include:
-
-- The frontend and the backend.
-- Your commit history, so commit as you go.
-- A `README.md` that gets your app running in as few commands as possible, starting with an empty database and loading the sample data.
-- A `DECISIONS.md` with the problems you found, the decisions and assumptions you made, and what you would do with more time.
-- Tests where you think they matter.
-- A `.env.example` with no real keys.
-
-## How to apply
-
-Email **careers@erisarecovery.com** with your resume and the link to your repository. If you also applied on LinkedIn or Indeed, you still need to send this email.
-
-## What we look for
-
-- Your app gets the business right, including with data it hasn't seen.
-- A new analyst can use it without help.
-- Your code is clear, and you use FastAPI, React and well-known libraries well instead of rebuilding what they already do.
-- It's built like software we'd run in production: secure, observable, and ready to grow past this sample.
-- You can explain every part of your code and why you built it that way.
-
-**AI coding tools are allowed.** Use whatever helps you, as long as you understand what you submit.
-
-## What happens next
-
-1. We review every submission.
-2. Our top candidates are invited to a Microsoft Teams call to walk us through their code, sharing their screen.
-3. We check references and make an offer.
-
-## Fine print
-
-- **The data is fictional.** All data in this repository is made up.
-- **Your code stays yours.** You keep ownership of it, and we won't use it in our products.
-- **Accommodations.** If you need an accommodation to complete the challenge, email careers@erisarecovery.com.
-- **Equal opportunity.** ERISA Recovery is an equal opportunity employer.
