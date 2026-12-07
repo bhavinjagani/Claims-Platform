@@ -74,6 +74,8 @@ class Claim(Base):
     # What the hospital's latest file says, for comparison. Never drives our status.
     file_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
     next_follow_up: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # When the appeal was filed, as entered by the analyst who marked it Appealed.
+    appeal_filed_on: Mapped[date | None] = mapped_column(Date, nullable=True)
     # created_at of the version currently applied (naive UTC), used to decide if a new row is newer.
     version_created_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
     # Problems found in the hospital's data, e.g. "Dates conflict — confirm with hospital".
@@ -108,6 +110,7 @@ class ClaimStatusEvent(Base):
     from_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
     to_status: Mapped[str] = mapped_column(String(32))
     reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    appeal_filed_on: Mapped[date | None] = mapped_column(Date, nullable=True)  # set when moved to Appealed
     user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     batch_id: Mapped[int | None] = mapped_column(ForeignKey("import_batches.id"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)

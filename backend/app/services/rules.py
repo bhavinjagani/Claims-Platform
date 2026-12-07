@@ -16,6 +16,22 @@ DENIED_FINAL = "Denied - Final"
 STATUS_ORDER = {NEW: 0, APPEALED: 1, IN_REVIEW: 2, DENIED_FINAL: 3}
 STATUSES = set(STATUS_ORDER)
 
+OPEN_STATUSES = [NEW, APPEALED, IN_REVIEW]
+
+
+def allowed_statuses(current: str) -> list[str]:
+    """Where an analyst can move a claim from here. Any open status can go to any other or be
+    closed; a closed claim can only be reopened (which needs a reason)."""
+    if current == DENIED_FINAL:
+        return OPEN_STATUSES
+    return [s for s in [*OPEN_STATUSES, DENIED_FINAL] if s != current]
+
+
+def reason_required(current: str, new: str) -> bool:
+    """Closing a claim, or reopening one, must say why."""
+    return new == DENIED_FINAL or current == DENIED_FINAL
+
+
 # Dates before this are placeholders (01/01/1900, 1999-01-01), not real denial letters.
 EARLIEST_PLAUSIBLE_DATE = date(2000, 1, 1)
 

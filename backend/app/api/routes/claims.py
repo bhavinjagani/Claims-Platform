@@ -1,9 +1,11 @@
 from fastapi import APIRouter
 
-from ...schemas import ClaimSummary, StatusChange
+from ...schemas import ClaimSummary, StatusChange, StatusChangeResult, StatusEventOut
 from ...services import claims as claims_service
+from ...services import rules
 from ...services.clock import today_central
-from ...services.worklist import to_summary
+from ...services.status import change_status, status_history
+from ...services.worklist import load_states, to_summary
 from ..deps import CurrentUser, DbSession
 
 router = APIRouter(prefix="/claims", tags=["claims"])
@@ -18,10 +20,19 @@ def list_claims(db: DbSession, status: str | None = None, q: str | None = None):
 @router.get("/{claim_id}")
 def get_claim(claim_id: int, db: DbSession):
     detail = claims_service.claim_detail(db, claim_id, today_central())
-    return {**detail, "summary": to_summary(detail["summary"])}
+    claim = detail["claim"]
+    return {
+        **detail,
+        "summary": to_summary(detail["summary"]),
+        "status_history": [StatusEventOut(**e) for e in status_history(db, claim.id)],
+        # The UI offers only these moves; the server enforces the same rules.
+        "allowed_statuses": rules.allowed_statuses(claim.status),
+    }
 
 
-@router.post("/{claim_id}/status")
-def change_status(claim_id: int, body: StatusChange, db: DbSession, user: CurrentUser):
-    claim = claims_service.change_status(db, claim_id, body, user)
-    return {"ok": True, "status": claim.status}
+@router.post("/{claim_id}/status", response_model=StatusChangeResult)
+def update_status(claim_id: int, body: StatusChange, db: DbSession, user: CurrentUser):
+    today = today_central()
+    warnings = change_status(db, claim_id, body, user, today)
+    (state,) = load_states(db, today, claim_ids=[claim_id])
+    return StatusChangeResult(summary=to_summary(state), warnings=warnings)

@@ -1,12 +1,13 @@
 import { FormEvent, useEffect, useState } from "react";
 import { api, setUnauthorizedHandler } from "./api";
 import { AllClaimsView, WorklistView } from "./ClaimLists";
+import { ClaimDetail, ClaimDetailData } from "./ClaimDetail";
 import { ImportPanel } from "./ImportPanel";
 
 export default function App() {
   const [user, setUser] = useState<any>(null);
   const [page, setPage] = useState("worklist");
-  const [selected, setSelected] = useState<any>(null);
+  const [selected, setSelected] = useState<ClaimDetailData | null>(null);
   const [dashboard, setDashboard] = useState<any>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -35,16 +36,8 @@ export default function App() {
   {page === "all" && <AllClaimsView onOpen={openClaim} />}
   {page === "dashboard" && <div className="cards"><Card label="Matched recovered" value={`$${Number(dashboard?.matched_recovered || 0).toLocaleString()}`} /><Card label="Unmatched payments" value={`$${Number(dashboard?.unmatched_payments || 0).toLocaleString()}`} /><Card label="Payments" value={String(dashboard?.payment_count || 0)} /></div>}
   {page === "import" && <ImportPanel onDone={() => { api.dashboard().then(setDashboard); }} />}
-  {page === "claim" && selected && <ClaimDetail selected={selected} onChange={async () => setSelected(await api.claim(selected.claim.id))} />}
+  {page === "claim" && selected && <ClaimDetail key={selected.claim.id} data={selected} onChange={async () => setSelected(await api.claim(selected.claim.id))} />}
   </section></main></div>;
 }
 
 function Card({ label, value }: { label: string; value: string }) { return <article className="card"><span>{label}</span><strong>{value}</strong></article>; }
-
-function ClaimDetail({ selected, onChange }: { selected: any; onChange: () => void }) {
-  const { claim, hospital, payer, received, balance, activities, payments } = selected;
-  const [note, setNote] = useState("");
-  async function submitNote(e: FormEvent) { e.preventDefault(); await api.addActivity(claim.id, { activity_date: new Date().toISOString().slice(0, 10), type: "Note", text: note }); setNote(""); onChange(); }
-  async function setStatus(status: string) { await api.changeStatus(claim.id, { status, reason: status === "Denied - Final" ? prompt("Reason for final denial") : undefined }); onChange(); }
-  return <div className="detail-grid"><article className="panel detail-main"><span className="eyebrow">{hospital?.hospital_name}</span><h2>{claim.account_id}/{claim.claim_number}</h2><div className="detail-stats"><Card label="Expected" value={`$${Number(claim.expected_amount).toLocaleString()}`} /><Card label="Received" value={`$${Number(received).toLocaleString()}`} /><Card label="Balance" value={`$${Number(balance).toLocaleString()}`} /></div><p><strong>Payer:</strong> {payer?.name || "Unknown payer"}</p><p><strong>Status:</strong> {claim.status}</p>{claim.data_issues?.map((issue: string) => <div className="alert" key={issue}>{issue}</div>)}<div className="status-actions"><button onClick={() => setStatus("Appealed")}>Mark appealed</button><button onClick={() => setStatus("In Review")}>Move to review</button><button className="danger" onClick={() => setStatus("Denied - Final")}>Final deny</button></div></article><aside className="panel"><h3>Activity</h3><form onSubmit={submitNote}><textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a call, email, chat or note…" required /><button>Add entry</button></form><div className="timeline">{activities.map((item: any) => <article key={item.id}><span>{item.activity_date} · {item.author}</span><strong>{item.type}</strong><p>{item.text}</p></article>)}</div></aside></div>;
-}

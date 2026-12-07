@@ -28,3 +28,24 @@ tbody tr:focus { outline:2px solid #315ee8; outline-offset:-2px; }
 .filters { display:flex; gap:10px; margin-bottom:14px; }
 .filters input { max-width:360px; }
 .filters select { border:1px solid #dfe5ef; border-radius:8px; padding:10px; background:white; font:inherit; }
+
+/* Claim page */
+.detail-main { display:grid; gap:16px; align-content:start; }
+.detail-main h2 { margin:8px 0 4px; }
+.card small { color:#7d8799; }
+.facts { display:grid; grid-template-columns:max-content 1fr; gap:6px 16px; margin:0 0 14px; font-size:14px; }
+.facts dt { color:#7d8799; }
+.facts dd { margin:0; }
+.late { color:#a33a3a; font-weight:700; }
+.panel h3 { margin-top:0; }
+.status-actions { flex-wrap:wrap; }
+.status-actions button.selected { outline:3px solid #9db4ff; }
+.status-form { display:grid; gap:12px; margin-top:16px; padding:16px; background:#f7f9fd; border-radius:10px; }
+.status-form label { display:grid; gap:6px; font-size:14px; font-weight:600; }
+.status-form textarea { min-height:70px; }
+.form-actions { display:flex; gap:8px; }
+.form-actions .secondary { background:white; color:#315ee8; border:1px solid #c9d5f5; }
+.history { list-style:none; padding:0; margin:0; font-size:14px; }
+.history li { border-top:1px solid #edf0f5; padding:10px 0; }
+.history-reason { color:#3d4a63; margin-top:4px; }
+tr.static { cursor:default; }

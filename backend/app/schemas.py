@@ -1,6 +1,6 @@
 from datetime import date, datetime
 from decimal import Decimal
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 
 class LoginRequest(BaseModel):
@@ -16,8 +16,26 @@ class ActivityCreate(BaseModel):
 
 class StatusChange(BaseModel):
     status: str
-    reason: str | None = None
-    filing_date: date | None = None
+    reason: str | None = Field(default=None, max_length=2000)
+    appeal_filed_on: date | None = None  # required when moving to Appealed
+    next_follow_up: date | None = None  # optional: when to check on the claim next
+    # The status the analyst saw. If someone changed it since, the request is refused with 409.
+    expected_status: str | None = None
+
+
+class StatusEventOut(BaseModel):
+    id: int
+    from_status: str | None
+    to_status: str
+    reason: str | None
+    appeal_filed_on: date | None
+    changed_by: str  # an analyst's name, or the file that changed it
+    changed_at: datetime
+
+
+class StatusChangeResult(BaseModel):
+    summary: "ClaimSummary"
+    warnings: list[str]
 
 
 class ClaimSummary(BaseModel):
@@ -85,3 +103,6 @@ class ImportBatchOut(BaseModel):
     imported_by: str | None
     row_count: int
     summary: dict[str, int]
+
+
+StatusChangeResult.model_rebuild()

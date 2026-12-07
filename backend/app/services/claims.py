@@ -1,16 +1,12 @@
-"""Claims: listing, detail, status changes and work entries.
-
-Status rules and activity corrections described in DECISIONS.md will be built here.
-"""
+"""Claims: listing, detail and work entries. Status changes live in status.py."""
 
 from datetime import date
 
 from sqlalchemy.orm import Session
 
 from ..models import Account, Activity, Claim, Payment, User
-from ..schemas import ActivityCreate, StatusChange
-from .errors import NotFound, RuleViolation
-from .rules import STATUSES
+from ..schemas import ActivityCreate
+from .errors import NotFound
 from .worklist import CLOSED, PAID, ClaimState, load_states
 
 
@@ -59,17 +55,6 @@ def claim_detail(db: Session, claim_id: int, today: date) -> dict:
         "activities": activities,
         "payments": payments,
     }
-
-
-def change_status(db: Session, claim_id: int, change: StatusChange, user: User) -> Claim:
-    claim = get_claim(db, claim_id)
-    if change.status not in STATUSES:
-        raise RuleViolation("Invalid status")
-    if change.status == "Denied - Final" and not change.reason:
-        raise RuleViolation("A reason is required to deny a claim finally")
-    claim.status = change.status
-    db.commit()
-    return claim
 
 
 def add_activity(db: Session, claim_id: int, entry: ActivityCreate, user: User) -> Activity:
