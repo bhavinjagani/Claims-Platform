@@ -2,6 +2,7 @@ from fastapi import APIRouter
 
 from ...schemas import ActivityCreate, ActivityOut, ActivityUpdate
 from ...services import activities as service
+from ...services import audit
 from ...services.claims import get_claim
 from ...services.clock import today_central
 from ..deps import CurrentUser, DbSession
@@ -16,7 +17,10 @@ def _one(db, claim_id: int, activity_id: int, user) -> ActivityOut:
 
 @router.get("", response_model=list[ActivityOut])
 def list_entries(claim_id: int, db: DbSession, user: CurrentUser):
-    return service.list_activities(db, get_claim(db, claim_id), user)
+    entries = service.list_activities(db, get_claim(db, claim_id), user)
+    audit.record(db, audit.CLAIM_VIEWED, user, claim_id)  # notes are patient data, as on the claim page
+    db.commit()
+    return entries
 
 
 @router.post("", response_model=ActivityOut, status_code=201)

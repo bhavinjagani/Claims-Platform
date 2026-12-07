@@ -2,7 +2,8 @@ from fastapi import APIRouter, HTTPException, Request, Response
 
 from ...config import settings
 from ...schemas import LoginRequest
-from ...services.auth import SESSION_TTL, authenticate, create_session, revoke_session
+from ...services import audit
+from ...services.auth import SESSION_TTL, authenticate, create_session, revoke_session, user_for_token
 from ..deps import SESSION_COOKIE, CurrentUser, DbSession
 
 # Public: these must work while signed out.
@@ -15,7 +16,10 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 def login(body: LoginRequest, response: Response, db: DbSession):
     user = authenticate(db, body.username, body.password)
     if user is None:
+        audit.record(db, audit.SIGN_IN_FAILED, None)
+        db.commit()
         raise HTTPException(status_code=401, detail="Invalid username or password")
+    audit.record(db, audit.SIGNED_IN, user)
     response.set_cookie(
         SESSION_COOKIE,
         create_session(db, user),
@@ -30,7 +34,12 @@ def login(body: LoginRequest, response: Response, db: DbSession):
 
 @public_router.post("/logout")
 def logout(request: Request, response: Response, db: DbSession):
-    revoke_session(db, request.cookies.get(SESSION_COOKIE))
+    token = request.cookies.get(SESSION_COOKIE)
+    user = user_for_token(db, token)
+    if user is not None:
+        audit.record(db, audit.SIGNED_OUT, user)
+        db.commit()
+    revoke_session(db, token)
     response.delete_cookie(SESSION_COOKIE, path="/")
     return {"ok": True}
 

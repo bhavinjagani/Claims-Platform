@@ -6,8 +6,10 @@ from fastapi.responses import JSONResponse
 
 from .api.router import api_router
 from .database import Base, engine
+from .observability import RequestContextMiddleware, setup_logging
 from .services.errors import Conflict, Forbidden, NotFound, RuleViolation, Unavailable
 
+setup_logging()
 Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="ERISA Claims Platform")
@@ -17,7 +19,10 @@ app.add_middleware(
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["X-Request-ID"],
 )
+# Added last, so it runs first: every request, including CORS preflights and errors, gets an ID and a log line.
+app.add_middleware(RequestContextMiddleware)
 
 
 # Services raise domain errors; this is the one place they become HTTP status codes.

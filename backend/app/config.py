@@ -8,6 +8,8 @@ class Settings(BaseSettings):
     llm_api_key: str = "not-needed-for-local"
     # Must be true in production (HTTPS). False locally because localhost is plain HTTP.
     cookie_secure: bool = False
+    # "text" for reading in a terminal, "json" (one object per line) for a log collector.
+    log_format: str = "text"
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from ..models import ClaimStatusEvent, ImportBatch, User
 from ..schemas import StatusChange
-from . import rules
+from . import audit, rules
 from .claims import get_claim
 from .errors import Conflict, RuleViolation
 
@@ -69,6 +69,7 @@ def change_status(db: Session, claim_id: int, change: StatusChange, user: User, 
         appeal_filed_on=filed_on, user_id=user.id,
     ))
     claim.status = new
+    audit.record(db, audit.STATUS_CHANGED, user, claim.id)
     db.commit()
     return warnings
 

@@ -2,6 +2,7 @@ from fastapi import APIRouter, HTTPException, UploadFile
 
 from ...models import ImportBatch, User
 from ...schemas import ImportBatchOut, ImportFileReport, ImportResult
+from ...services import audit
 from ...services.importing import UploadedFile, import_files
 from ..deps import CurrentUser, DbSession
 
@@ -27,6 +28,9 @@ def upload_files(files: list[UploadFile], db: DbSession, user: CurrentUser):
         uploads.append(UploadedFile(filename=file.filename or "upload.csv", content=content))
 
     reports = import_files(db, uploads, user)
+    # Which claims each file touched is in its import batch; the audit row records who and when.
+    audit.record(db, audit.FILES_IMPORTED, user)
+    db.commit()
     return ImportResult(files=[ImportFileReport.model_validate(r) for r in reports])
 
 

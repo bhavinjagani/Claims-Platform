@@ -2,7 +2,7 @@ from fastapi import APIRouter
 
 from ...schemas import AiTextOut, ClaimSummary, StatusChange, StatusChangeResult, StatusEventOut
 from ...services import claims as claims_service
-from ...services import rules
+from ...services import audit, rules
 from ...services.ai import claim_summary
 from ...services.clock import today_central
 from ...services.activities import list_activities
@@ -23,6 +23,9 @@ def list_claims(db: DbSession, status: str | None = None, q: str | None = None):
 def get_claim(claim_id: int, db: DbSession, user: CurrentUser):
     detail = claims_service.claim_detail(db, claim_id, today_central())
     claim = detail["claim"]
+    # The claim page shows the patient reference and work notes: record who opened it.
+    audit.record(db, audit.CLAIM_VIEWED, user, claim.id)
+    db.commit()
     return {
         **detail,
         "summary": to_summary(detail["summary"]),
@@ -50,4 +53,7 @@ def get_ai_summary(claim_id: int, db: DbSession, user: CurrentUser):
 @router.post("/{claim_id}/ai-summary", response_model=AiTextOut)
 def write_ai_summary(claim_id: int, db: DbSession, user: CurrentUser):
     """Ask the model for a summary, unless the saved one is still current."""
-    return claim_summary(db, claim_id, today_central(), user, write=True)
+    summary = claim_summary(db, claim_id, today_central(), user, write=True)
+    audit.record(db, audit.AI_SUMMARY_WRITTEN, user, claim_id)
+    db.commit()
+    return summary

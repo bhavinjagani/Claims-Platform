@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Query
 
 from ...schemas import AiTextOut, DashboardOut
+from ...services import audit
 from ...services.ai import dashboard_narrative
 from ...services.clock import today_central
 from ...services.dashboard import recovery_dashboard
@@ -24,4 +25,7 @@ def get_narrative(db: DbSession, user: CurrentUser):
 @router.post("/narrative", response_model=AiTextOut)
 def write_narrative(db: DbSession, user: CurrentUser):
     """Ask the model for a narrative, unless the saved one is still current."""
-    return dashboard_narrative(db, today_central(), user, write=True)
+    narrative = dashboard_narrative(db, today_central(), user, write=True)
+    audit.record(db, audit.AI_NARRATIVE_WRITTEN, user)
+    db.commit()
+    return narrative

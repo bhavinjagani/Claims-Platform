@@ -24,6 +24,7 @@ def get_current_user(request: Request, db: DbSession) -> User:
     user = user_for_token(db, request.cookies.get(SESSION_COOKIE))
     if user is None:
         raise HTTPException(status_code=401, detail="Authentication required")
+    request.state.user_id = user.id  # for the request log line
     return user
 
 

@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from ..models import Activity, ActivityRevision, Claim, User, utcnow
 from ..schemas import ActivityCreate, ActivityOut, ActivityUpdate, ActivityVersionOut
-from . import rules
+from . import audit, rules
 from .claims import get_claim
 from .errors import Conflict, Forbidden, NotFound, RuleViolation
 
@@ -55,6 +55,7 @@ def add_activity(db: Session, claim_id: int, entry: ActivityCreate, user: User, 
     if entry.next_follow_up is not None:
         claim.next_follow_up = entry.next_follow_up
     db.add(activity)
+    audit.record(db, audit.ACTIVITY_ADDED, user, claim.id)
     db.commit()
     return activity
 
@@ -92,6 +93,7 @@ def correct_activity(db: Session, claim_id: int, activity_id: int, change: Activ
     activity.revision += 1
     activity.edited_at = utcnow()
     activity.edited_by_id = user.id
+    audit.record(db, audit.ACTIVITY_CORRECTED, user, claim_id)
     db.commit()
     return activity
 

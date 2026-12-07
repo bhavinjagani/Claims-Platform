@@ -26,6 +26,8 @@ Open `http://localhost:5173` and sign in with the analyst account you created. T
 
 API documentation: `http://localhost:8000/docs`
 
+Audit log (who opened or changed which claim): `python show_audit.py --claim H04/7738390` from `backend/`.
+
 ### AI summaries
 
 The AI uses any server that speaks the OpenAI Chat Completions API, set in `backend/.env` (start from a copy of the root `.env.example`). With [Ollama](https://ollama.com):
