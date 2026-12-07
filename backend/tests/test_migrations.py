@@ -6,7 +6,10 @@ from alembic.script import ScriptDirectory
 from sqlalchemy import create_engine, inspect, text
 
 from app.database import Base
-from app.migrate import alembic_config, upgrade_database
+import pytest
+from alembic import command
+
+from app.migrate import OutdatedDatabase, alembic_config, upgrade_database
 
 
 def url(tmp_path, name="claims.db") -> str:
@@ -59,3 +62,28 @@ def test_a_database_from_before_migrations_keeps_its_data(tmp_path):
         assert connection.execute(text("SELECT hospital_name FROM accounts")).scalar_one() == "Prairie View"
     assert "alembic_version" in inspect(engine).get_table_names()
     engine.dispose()
+
+
+def old_database(database_url: str) -> None:
+    """A database from an early version of the app: claims without a column added later."""
+    engine = create_engine(database_url)
+    Base.metadata.create_all(engine)
+    with engine.begin() as connection:
+        connection.execute(text("ALTER TABLE claims DROP COLUMN file_status"))
+    engine.dispose()
+
+
+def test_an_older_incomplete_database_is_refused_with_an_explanation_and_left_alone(tmp_path):
+    database_url = url(tmp_path)
+    old_database(database_url)
+    with pytest.raises(OutdatedDatabase, match="missing claims.file_status"):
+        upgrade_database(database_url)
+    assert version(database_url) is None  # not marked as up to date
+
+
+def test_an_incomplete_database_already_marked_current_is_refused(tmp_path):
+    database_url = url(tmp_path)
+    old_database(database_url)
+    command.stamp(alembic_config(database_url), "head")  # what the first version of this check did
+    with pytest.raises(OutdatedDatabase, match="claims.file_status"):
+        upgrade_database(database_url)

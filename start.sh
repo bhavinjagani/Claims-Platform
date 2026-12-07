@@ -56,16 +56,22 @@ if [ ! -f .env ]; then
 fi
 
 say "Updating the database"
-read -r USERS CLAIMS < <(.venv/bin/python - <<'EOF'
-from app.migrate import upgrade_database
-upgrade_database()
+# Captured in a variable (not `< <(...)`), so a failure here stops the script.
+COUNTS="$(.venv/bin/python - <<'EOF'
+import sys
+from app.migrate import OutdatedDatabase, upgrade_database
+try:
+    upgrade_database()
+except OutdatedDatabase as e:
+    sys.exit(f"\033[31mError: {e}\033[0m\n(With the default settings it's backend/claims.db.)")
 from app.database import SessionLocal
 from app.models import Claim, User
 db = SessionLocal()
 print(db.query(User).count(), db.query(Claim).count())
 db.close()
 EOF
-)
+)"
+read -r USERS CLAIMS <<< "$COUNTS"
 if [ "$USERS" = "0" ]; then
   say "Creating the analyst account"
   .venv/bin/python create_admin.py "$USERNAME" "$PASSWORD" --name "Claims Analyst" >/dev/null
