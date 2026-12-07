@@ -1,5 +1,6 @@
 import { FormEvent, useState } from "react";
 import { api } from "./api";
+import { Activity, ActivityPanel } from "./ActivityPanel";
 import { ClaimSummary, formatDate, money } from "./ClaimLists";
 
 type StatusEvent = {
@@ -12,7 +13,6 @@ type StatusEvent = {
   changed_at: string;
 };
 type Payment = { id: number; payment_date: string; amount: string; reference: string | null };
-type Activity = { id: number; activity_date: string; author: string; type: string; text: string };
 export type ClaimDetailData = {
   claim: { id: number; account_id: string; claim_number: string; patient_ref: string | null; status: string; denial_reason: string | null; date_of_service: string | null; denial_date: string | null; denial_received_date: string | null; appeal_filed_on: string | null };
   summary: ClaimSummary;
@@ -39,14 +39,6 @@ const ACTION_LABELS: Record<string, string> = {
 
 export function ClaimDetail({ data, onChange }: { data: ClaimDetailData; onChange: () => void }) {
   const { claim, summary, hospital, payments, activities } = data;
-  const [note, setNote] = useState("");
-
-  async function submitNote(e: FormEvent) {
-    e.preventDefault();
-    await api.addActivity(claim.id, { activity_date: isoDate(), type: "Note", text: note });
-    setNote("");
-    onChange();
-  }
 
   return (
     <div className="detail-grid">
@@ -102,22 +94,7 @@ export function ClaimDetail({ data, onChange }: { data: ClaimDetailData; onChang
         </article>
       </div>
 
-      <aside className="panel">
-        <h3>Activity</h3>
-        <form onSubmit={submitNote}>
-          <textarea value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add a call, email, chat or note…" required />
-          <button>Add entry</button>
-        </form>
-        <div className="timeline">
-          {activities.map((item) => (
-            <article key={item.id}>
-              <span>{formatDate(item.activity_date)} · {item.author}</span>
-              <strong>{item.type}</strong>
-              <p>{item.text}</p>
-            </article>
-          ))}
-        </div>
-      </aside>
+      <ActivityPanel claimId={claim.id} activities={activities} onChange={onChange} />
     </div>
   );
 }

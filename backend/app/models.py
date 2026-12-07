@@ -144,7 +144,32 @@ class Activity(Base):
     created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
     batch_id: Mapped[int | None] = mapped_column(ForeignKey("import_batches.id"), nullable=True)
     # Hash of hospital, claim, date, author and text: an activity's identity, so re-imports add nothing.
+    # Taken from the entry as imported and never changed by corrections, so a re-import still matches it.
     fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    # Corrections: each edit bumps the revision and keeps the previous version in ActivityRevision.
+    revision: Mapped[int] = mapped_column(Integer, default=1)
+    edited_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    edited_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    # If logging this entry also set the claim's next follow-up, the date it was set to.
+    follow_up_set_to: Mapped[date | None] = mapped_column(Date, nullable=True)
+
+
+class ActivityRevision(Base):
+    """An earlier version of a work entry, kept when someone corrects it. Nothing is deleted."""
+
+    __tablename__ = "activity_revisions"
+    __table_args__ = (UniqueConstraint("activity_id", "revision", name="uq_activity_revision"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    activity_id: Mapped[int] = mapped_column(ForeignKey("activities.id"), index=True)
+    revision: Mapped[int] = mapped_column(Integer)
+    type: Mapped[str] = mapped_column(String(32))
+    activity_date: Mapped[date] = mapped_column(Date)
+    text: Mapped[str] = mapped_column(Text)
+    written_by: Mapped[str] = mapped_column(String(200))  # who wrote this version
+    written_at: Mapped[datetime] = mapped_column(DateTime)
+    replaced_by_id: Mapped[int] = mapped_column(ForeignKey("users.id"))
+    replaced_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class AuditLog(Base):

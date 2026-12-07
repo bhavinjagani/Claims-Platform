@@ -49,3 +49,23 @@ tbody tr:focus { outline:2px solid #315ee8; outline-offset:-2px; }
 .history li { border-top:1px solid #edf0f5; padding:10px 0; }
 .history-reason { color:#3d4a63; margin-top:4px; }
 tr.static { cursor:default; }
+
+/* Work log */
+.activity-panel { align-self:start; }
+.entry-form { display:grid; gap:10px; margin-bottom:8px; }
+.entry-form textarea { min-height:80px; resize:vertical; }
+.entry-form label { display:flex; gap:8px; align-items:center; font-size:13px; color:#3d4a63; }
+.entry-form label input[type=date] { width:auto; padding:6px 8px; }
+.entry-options { display:flex; flex-wrap:wrap; gap:10px 16px; align-items:center; }
+.entry-options > input[type=date] { width:auto; padding:6px 8px; }
+.check input { width:auto; }
+.type-picker { display:flex; gap:4px; }
+.type-picker button { flex:1; border:1px solid #dfe5ef !important; background:white !important; color:#3d4a63 !important; padding:7px 0 !important; font-weight:600; }
+.type-picker button.on { background:#315ee8 !important; color:white !important; border-color:#315ee8 !important; }
+.tag { font-style:normal; font-size:11px; background:#eef1f6; color:#5b6680; border-radius:10px; padding:1px 7px; margin-left:6px; }
+.small { font-size:12px; }
+button.link { background:none !important; color:#315ee8 !important; padding:0 !important; font-weight:600; font-size:13px; margin-top:4px; }
+.versions { margin-top:6px; font-size:13px; }
+.versions summary { cursor:pointer; color:#5b6680; }
+.version { border-left:3px solid #e5e9f1; padding:4px 0 4px 10px; margin-top:8px; }
+.version p { margin:4px 0 0; color:#5b6680; }

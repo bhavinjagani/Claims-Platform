@@ -34,6 +34,8 @@ export const api = {
   claim: (id: number) => request(`/claims/${id}`),
   dashboard: () => request("/dashboard"),
   addActivity: (id: number, body: object) => request(`/claims/${id}/activities`, { method: "POST", body: JSON.stringify(body) }),
+  correctActivity: (claimId: number, activityId: number, body: object) =>
+    request(`/claims/${claimId}/activities/${activityId}`, { method: "PUT", body: JSON.stringify(body) }),
   changeStatus: (id: number, body: object) => request(`/claims/${id}/status`, { method: "POST", body: JSON.stringify(body) }),
   importFiles: (files: File[]) => {
     const form = new FormData();

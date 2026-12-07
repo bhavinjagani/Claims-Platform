@@ -1,11 +1,10 @@
-"""Claims: listing, detail and work entries. Status changes live in status.py."""
+"""Claims: listing and detail. Status changes live in status.py, work entries in activities.py."""
 
 from datetime import date
 
 from sqlalchemy.orm import Session
 
-from ..models import Account, Activity, Claim, Payment, User
-from ..schemas import ActivityCreate
+from ..models import Account, Claim, Payment
 from .errors import NotFound
 from .worklist import CLOSED, PAID, ClaimState, load_states
 
@@ -44,7 +43,6 @@ def claim_detail(db: Session, claim_id: int, today: date) -> dict:
     (state,) = load_states(db, today, claim_ids=[claim.id])
     payments = db.query(Payment).filter_by(claim_id=claim.id).order_by(Payment.payment_date.desc()).all()
     hospital = db.query(Account).filter_by(account_id=claim.account_id).first()
-    activities = db.query(Activity).filter_by(claim_id=claim.id).order_by(Activity.activity_date.desc()).all()
     return {
         "claim": claim,
         "summary": state,
@@ -52,25 +50,5 @@ def claim_detail(db: Session, claim_id: int, today: date) -> dict:
         "payer": claim.payer,
         "received": state.received,
         "balance": state.balance,
-        "activities": activities,
         "payments": payments,
     }
-
-
-def add_activity(db: Session, claim_id: int, entry: ActivityCreate, user: User) -> Activity:
-    claim = get_claim(db, claim_id)
-    activity = Activity(
-        account_id=claim.account_id,
-        claim_number=claim.claim_number,
-        claim_id=claim.id,
-        activity_date=entry.activity_date,
-        type=entry.type,
-        author=user.display_name,
-        text=entry.text,
-        source="app",
-        created_by_id=user.id,
-    )
-    db.add(activity)
-    db.commit()
-    db.refresh(activity)
-    return activity

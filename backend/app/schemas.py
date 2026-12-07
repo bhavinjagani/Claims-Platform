@@ -9,9 +9,45 @@ class LoginRequest(BaseModel):
 
 
 class ActivityCreate(BaseModel):
-    activity_date: date
     type: str
+    activity_date: date
+    text: str = Field(max_length=5000)
+    next_follow_up: date | None = None  # also set the claim's next follow-up
+
+
+class ActivityUpdate(BaseModel):
+    type: str
+    activity_date: date
+    text: str = Field(max_length=5000)
+    # The revision the analyst edited. If someone corrected the entry since, the request gets 409.
+    expected_revision: int
+
+
+class ActivityVersionOut(BaseModel):
+    revision: int
+    type: str
+    activity_date: date
     text: str
+    written_by: str
+    written_at: datetime
+    replaced_by: str
+    replaced_at: datetime
+
+
+class ActivityOut(BaseModel):
+    id: int
+    type: str
+    activity_date: date
+    text: str
+    author: str
+    imported: bool
+    created_at: datetime
+    revision: int
+    edited_at: datetime | None
+    edited_by: str | None
+    follow_up_set_to: date | None
+    can_edit: bool
+    earlier_versions: list[ActivityVersionOut]  # newest first; the original is last
 
 
 class StatusChange(BaseModel):

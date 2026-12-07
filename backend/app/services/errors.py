@@ -21,5 +21,9 @@ class RuleViolation(ServiceError):
     """The request breaks a business rule (e.g. final denial without a reason). Becomes 400."""
 
 
+class Forbidden(ServiceError):
+    """The user may not do this to this record. Becomes 403."""
+
+
 class Conflict(ServiceError):
     """Someone else changed the record since the user loaded it. Becomes 409."""

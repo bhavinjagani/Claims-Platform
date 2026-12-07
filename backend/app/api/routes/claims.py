@@ -4,6 +4,7 @@ from ...schemas import ClaimSummary, StatusChange, StatusChangeResult, StatusEve
 from ...services import claims as claims_service
 from ...services import rules
 from ...services.clock import today_central
+from ...services.activities import list_activities
 from ...services.status import change_status, status_history
 from ...services.worklist import load_states, to_summary
 from ..deps import CurrentUser, DbSession
@@ -18,12 +19,13 @@ def list_claims(db: DbSession, status: str | None = None, q: str | None = None):
 
 
 @router.get("/{claim_id}")
-def get_claim(claim_id: int, db: DbSession):
+def get_claim(claim_id: int, db: DbSession, user: CurrentUser):
     detail = claims_service.claim_detail(db, claim_id, today_central())
     claim = detail["claim"]
     return {
         **detail,
         "summary": to_summary(detail["summary"]),
+        "activities": list_activities(db, claim, user),
         "status_history": [StatusEventOut(**e) for e in status_history(db, claim.id)],
         # The UI offers only these moves; the server enforces the same rules.
         "allowed_statuses": rules.allowed_statuses(claim.status),

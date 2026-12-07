@@ -71,7 +71,9 @@ I read "Deadlines matter most; after that, the money still owed" as: every claim
 
 **Money recovered.** Recovered means payments received, grouped by payment date, with months in Central time. Unmatched payments are shown separately so totals reconcile with deposits. Hospitals and payers with $0 recovered are still listed.
 
-**Corrections.** Correcting a work entry saves a new revision. The original text, who wrote it and who changed it are all kept, and the entry shows as edited. Nothing is deleted.
+**Corrections.** Correcting a work entry saves a new revision. The original text, who wrote it and who changed it are all kept, and the entry shows as edited with its earlier versions one click away. Nothing is deleted. Analysts correct their own entries and imported ones (whose authors aren't users); another analyst's entry is theirs to correct, and anyone can add a new entry beside it. Corrections never change an imported entry's identity, so re-importing the file still recognizes it. Two analysts correcting the same entry at once get the same "reload" message as for statuses.
+
+**Logging work.** An entry is a call, email, chat or note, dated today or earlier. Logging it can also set the claim's next follow-up, which is how an analyst takes a claim off today's list until it's due again; the entry records the date it set.
 
 ## 3. Security and patient data
 
