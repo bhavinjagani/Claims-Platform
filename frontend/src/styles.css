@@ -69,3 +69,34 @@ button.link { background:none !important; color:#315ee8 !important; padding:0 !i
 .versions summary { cursor:pointer; color:#5b6680; }
 .version { border-left:3px solid #e5e9f1; padding:4px 0 4px 10px; margin-top:8px; }
 .version p { margin:4px 0 0; color:#5b6680; }
+
+/* Dashboard */
+.dashboard { display:grid; gap:16px; --series-1:#257de0; --grid:#e8ecf2; --text-secondary:#68738a; }
+.tiles { display:grid; grid-template-columns:1.6fr repeat(3, 1fr); gap:16px; }
+.tile { background:white; border:1px solid #e5e9f1; border-radius:12px; padding:18px; display:flex; flex-direction:column; gap:6px; }
+.tile span { color:var(--text-secondary); font-size:13px; }
+.tile strong { font-size:28px; font-weight:600; }
+.tile small { color:var(--text-secondary); font-size:12px; line-height:1.4; }
+.tile.hero strong { font-size:48px; line-height:1.1; }
+.dashboard h2 { font-size:16px; margin:0 0 4px; }
+.chart { position:relative; margin-top:8px; }
+.chart svg { width:100%; height:auto; display:block; overflow:visible; }
+.chart .grid { stroke:var(--grid); stroke-width:1; }
+.chart .baseline { stroke:#c9d0dc; stroke-width:1; }
+.chart .tick { fill:var(--text-secondary); font-size:11px; font-variant-numeric:tabular-nums; }
+.chart .value { fill:#17233d; font-size:12px; font-weight:600; }
+.chart .column { fill:var(--series-1); }
+.chart .column.on { fill:#1b63b8; }
+.chart .hit { fill:transparent; cursor:default; outline:none; }
+.chart .hit:focus-visible { stroke:#315ee8; stroke-width:2; }
+.tooltip { position:absolute; top:0; transform:translate(-50%, -8px); background:white; border:1px solid #dfe5ef; border-radius:8px; padding:8px 10px; font-size:13px; box-shadow:0 6px 20px rgba(23,35,61,.12); pointer-events:none; white-space:nowrap; }
+.table-view { margin-top:12px; font-size:14px; }
+.table-view summary { cursor:pointer; color:#315ee8; font-weight:600; }
+.breakdowns { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+.breakdown td, .breakdown th { padding:9px 10px; }
+.breakdown .num { font-variant-numeric:tabular-nums; }
+.name-cell { width:100%; }
+.bar-track { display:block; margin-top:6px; height:8px; }
+/* Square at the baseline (left), 4px rounded at the data end. */
+.inline-bar { display:block; height:8px; border-radius:0 4px 4px 0; background:var(--series-1); min-width:2px; }
+@media (max-width:1100px) { .tiles { grid-template-columns:1fr 1fr; } .breakdowns { grid-template-columns:1fr; } }

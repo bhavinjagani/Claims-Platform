@@ -142,3 +142,42 @@ class ImportBatchOut(BaseModel):
 
 
 StatusChangeResult.model_rebuild()
+
+
+class MonthTotal(BaseModel):
+    month: str  # "2026-11"
+    recovered: Decimal
+    payments: int
+
+
+class MonthRow(MonthTotal):
+    unmatched: Decimal
+
+
+class HospitalRecovery(BaseModel):
+    account_id: str
+    name: str
+    recovered: Decimal
+    unmatched: Decimal  # payments for claims we don't have yet
+    still_owed: Decimal  # balance on open claims
+
+
+class PayerRecovery(BaseModel):
+    payer_id: int | None  # None: claims sent without a payer
+    name: str
+    recovered: Decimal
+    still_owed: Decimal
+
+
+class DashboardOut(BaseModel):
+    today: date
+    this_month: MonthTotal
+    last_month: MonthTotal
+    total_recovered: Decimal
+    unmatched_total: Decimal
+    unmatched_count: int
+    deposits_total: Decimal  # total_recovered + unmatched_total: what reached the bank
+    still_owed: Decimal
+    by_month: list[MonthRow]  # last 12 months, oldest first, empty months included
+    by_hospital: list[HospitalRecovery]  # every hospital, largest recovered first
+    by_payer: list[PayerRecovery]  # every payer, largest recovered first
