@@ -7,6 +7,7 @@ pip install -r backend/requirements.txt
 npm --prefix frontend install
 cd backend
 python create_admin.py analyst password --name "Claims Analyst"
+python import_files.py ../data/*.csv
 cd ..
 echo "Setup complete. Start backend: cd backend && source .venv/bin/activate && uvicorn app.main:app --reload"
 echo "Start frontend: cd frontend && npm run dev"

@@ -10,6 +10,7 @@ python3.12 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 python create_admin.py analyst password --name "Claims Analyst"
+python import_files.py ../data/*.csv
 uvicorn app.main:app --reload --port 8000
 ```
 
@@ -21,7 +22,7 @@ npm install
 npm run dev
 ```
 
-Open `http://localhost:5173`. Sign in with the analyst account you created. Use **Import data** to load `accounts.csv`, `claims.csv`, `payments.csv`, and `activities.csv` in that order.
+Open `http://localhost:5173` and sign in with the analyst account you created. The sample data is already loaded by `import_files.py`. To import new hospital files, open **Import data** and choose the CSVs; you can pick several at once, in any order.
 
 API documentation: `http://localhost:8000/docs`
 

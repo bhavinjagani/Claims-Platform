@@ -1,6 +1,6 @@
 from datetime import UTC, date, datetime
 from decimal import Decimal
-from sqlalchemy import Date, DateTime, ForeignKey, Numeric, String, Text, UniqueConstraint
+from sqlalchemy import JSON, Date, DateTime, ForeignKey, Integer, Numeric, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from .database import Base
@@ -23,7 +23,10 @@ class Account(Base):
 class Payer(Base):
     __tablename__ = "payers"
     id: Mapped[int] = mapped_column(primary_key=True)
-    name: Mapped[str] = mapped_column(String(255), unique=True)
+    name: Mapped[str] = mapped_column(String(255))
+    # Name trimmed, spaces collapsed, lowercased: "Pioneer Mutual Health  " and
+    # "PIONEER MUTUAL HEALTH" are the same payer. Deliberately no fuzzy matching.
+    match_key: Mapped[str] = mapped_column(String(255), unique=True, index=True)
 
 
 class User(Base):
@@ -35,53 +38,110 @@ class User(Base):
     is_active: Mapped[bool] = mapped_column(default=True)
 
 
+class ImportBatch(Base):
+    """One uploaded file: who imported it, when, and what happened."""
+
+    __tablename__ = "import_batches"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    kind: Mapped[str] = mapped_column(String(32))
+    filename: Mapped[str] = mapped_column(String(255))
+    sha256: Mapped[str] = mapped_column(String(64), index=True)
+    imported_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    imported_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+    row_count: Mapped[int] = mapped_column(Integer, default=0)
+    summary: Mapped[dict] = mapped_column(JSON, default=dict)  # counts only, never row data
+
+
 class Claim(Base):
     __tablename__ = "claims"
     __table_args__ = (UniqueConstraint("account_id", "claim_number", name="uq_claim_hospital_number"),)
     id: Mapped[int] = mapped_column(primary_key=True)
     account_id: Mapped[str] = mapped_column(String(32), index=True)
+    # Normalized: trimmed, uppercased, leading zeros removed. The raw spelling is kept on each ClaimVersion.
     claim_number: Mapped[str] = mapped_column(String(32), index=True)
-    patient_ref: Mapped[str] = mapped_column(String(64), index=True)
+    patient_ref: Mapped[str | None] = mapped_column(String(64), nullable=True)
     payer_id: Mapped[int | None] = mapped_column(ForeignKey("payers.id"), nullable=True)
     date_of_service: Mapped[date | None] = mapped_column(Date, nullable=True)
-    billed_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0)
-    expected_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2), default=0)
+    billed_amount: Mapped[Decimal | None] = mapped_column(Numeric(12, 2), nullable=True)
+    expected_amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
     denial_date: Mapped[date | None] = mapped_column(Date, nullable=True)
+    # Only plausible dates are stored here; placeholders like 1900-01-01 are treated as missing.
     denial_received_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     appeal_deadline: Mapped[date | None] = mapped_column(Date, nullable=True)
     deadline_estimated: Mapped[bool] = mapped_column(default=False)
     denial_reason: Mapped[str | None] = mapped_column(String(255), nullable=True)
     status: Mapped[str] = mapped_column(String(32), default="New")
+    # What the hospital's latest file says, for comparison. Never drives our status.
+    file_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
     next_follow_up: Mapped[date | None] = mapped_column(Date, nullable=True)
-    raw_claim_number: Mapped[str] = mapped_column(String(64))
+    # created_at of the version currently applied (naive UTC), used to decide if a new row is newer.
+    version_created_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    # Problems found in the hospital's data, e.g. "Dates conflict — confirm with hospital".
+    data_issues: Mapped[list[str]] = mapped_column(JSON, default=list)
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
-    date_flags: Mapped[str | None] = mapped_column(Text, nullable=True)
     payer: Mapped[Payer | None] = relationship()
+
+
+class ClaimVersion(Base):
+    """Every claims-file row we received for a claim, exactly as sent. Older versions are history."""
+
+    __tablename__ = "claim_versions"
+    __table_args__ = (UniqueConstraint("claim_id", "fingerprint", name="uq_claim_version"),)
+    id: Mapped[int] = mapped_column(primary_key=True)
+    claim_id: Mapped[int] = mapped_column(ForeignKey("claims.id"), index=True)
+    batch_id: Mapped[int] = mapped_column(ForeignKey("import_batches.id"))
+    row_number: Mapped[int] = mapped_column(Integer)
+    raw: Mapped[dict] = mapped_column(JSON)
+    fingerprint: Mapped[str] = mapped_column(String(64))  # hash of `raw`; the same row twice is one version
+    source_created_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)  # as sent, naive UTC
+    effective_created_at: Mapped[datetime] = mapped_column(DateTime)  # future timestamps capped at import time
+    applied: Mapped[bool] = mapped_column(default=False)  # did this version update the claim when it arrived?
+    imported_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
+
+
+class ClaimStatusEvent(Base):
+    """Every status change: who or which import, when, from, to and why."""
+
+    __tablename__ = "claim_status_events"
+    id: Mapped[int] = mapped_column(primary_key=True)
+    claim_id: Mapped[int] = mapped_column(ForeignKey("claims.id"), index=True)
+    from_status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    to_status: Mapped[str] = mapped_column(String(32))
+    reason: Mapped[str | None] = mapped_column(Text, nullable=True)
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    batch_id: Mapped[int | None] = mapped_column(ForeignKey("import_batches.id"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
 
 
 class Payment(Base):
     __tablename__ = "payments"
     __table_args__ = (UniqueConstraint("account_id", "reference", name="uq_payment_hospital_reference"),)
     id: Mapped[int] = mapped_column(primary_key=True)
-    account_id: Mapped[str] = mapped_column(String(32))
-    claim_number: Mapped[str | None] = mapped_column(String(32), nullable=True, index=True)
-    claim_id: Mapped[int | None] = mapped_column(ForeignKey("claims.id"), nullable=True, index=True)
+    account_id: Mapped[str] = mapped_column(String(32), index=True)
+    claim_number: Mapped[str] = mapped_column(String(32), index=True)  # normalized, kept so unmatched payments can attach later
+    claim_id: Mapped[int | None] = mapped_column(ForeignKey("claims.id"), nullable=True, index=True)  # None = unmatched
     payment_date: Mapped[date] = mapped_column(Date)
-    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))
-    reference: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    amount: Mapped[Decimal] = mapped_column(Numeric(12, 2))  # negative = reversal
+    reference: Mapped[str | None] = mapped_column(String(64), nullable=True)  # trimmed, uppercased
+    batch_id: Mapped[int | None] = mapped_column(ForeignKey("import_batches.id"), nullable=True)
 
 
 class Activity(Base):
     __tablename__ = "activities"
-    __table_args__ = (UniqueConstraint("account_id", "claim_number", "activity_date", "author", "text", name="uq_activity"),)
+    __table_args__ = (UniqueConstraint("fingerprint", name="uq_activity_fingerprint"),)
     id: Mapped[int] = mapped_column(primary_key=True)
-    account_id: Mapped[str] = mapped_column(String(32))
-    claim_number: Mapped[str] = mapped_column(String(32))
-    claim_id: Mapped[int | None] = mapped_column(ForeignKey("claims.id"), nullable=True)
+    account_id: Mapped[str] = mapped_column(String(32), index=True)
+    claim_number: Mapped[str] = mapped_column(String(32), index=True)
+    claim_id: Mapped[int | None] = mapped_column(ForeignKey("claims.id"), nullable=True, index=True)
     activity_date: Mapped[date] = mapped_column(Date)
     type: Mapped[str] = mapped_column(String(32))
-    author: Mapped[str] = mapped_column(String(200))
+    author: Mapped[str] = mapped_column(String(200))  # imported entries: the name in the file; app entries: the user's name
     text: Mapped[str] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(String(16), default="app")  # "import" or "app"
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    batch_id: Mapped[int | None] = mapped_column(ForeignKey("import_batches.id"), nullable=True)
+    # Hash of hospital, claim, date, author and text: an activity's identity, so re-imports add nothing.
+    fingerprint: Mapped[str | None] = mapped_column(String(64), nullable=True)
 
 
 class AuditLog(Base):

@@ -43,6 +43,14 @@ Claims are written as `hospital/claim`, for example `H07/437517A`. "Today" in th
 - **Work logged after a final denial.** Analysts kept logging calls on all four Denied – Final claims. Logging on a closed claim is allowed; the claim page says it is closed and offers Reopen, which asks for a reason. Nothing reopens automatically.
 - After normalizing claim numbers, every activity matches a claim and there are no exact duplicates. Re-importing the same file creates nothing new, because an activity is identified by hospital, claim, date, author and text.
 
+### How importing works
+
+- **Analysts upload files; the app works out what they are.** Each file is recognized by its column headers, so a renamed `claims (3).csv` still works, and a file missing a column is refused with the name of the column. Files are processed in the order they depend on each other (hospitals, claims, payments, activities), whatever order they were picked in.
+- **A bad row never sinks the file.** It is skipped and reported by its spreadsheet row number, and the rest load. Each file is one transaction: an unexpected failure saves nothing from that file rather than half of it.
+- **Every import is recorded:** who uploaded which file, when, a hash of its contents, and what happened. Re-uploading the same file is safe, creates nothing, and says so.
+- **Reports and logs never carry patient data.** Messages name the row, column, claim and the bad date or amount; never patient references or note text. SQL errors are logged with their parameters hidden.
+- The same import runs from the command line (`import_files.py`), which is how setup loads the sample.
+
 ## 2. Business rules
 
 **Appeal deadline.** The deadline is 180 calendar days after the denial letter was received, and the deadline day itself is the last day to file. The deadline is stored, because it doesn't change. "Days left" is calculated against today on every request, so it is correct whatever day the app runs. The deadline only drives priority while a claim is New. When an analyst moves a claim to Appealed, the app asks for the filing date and warns if it is after the deadline.
@@ -57,9 +65,9 @@ Claims are written as `hospital/claim`, for example `H07/437517A`. "Today" in th
 
 1. **Needs attention:** the claim isn't appealed and its deadline has passed, or no deadline can be worked out.
 2. **Not yet appealed:** soonest deadline first; claims with the same deadline go largest balance first.
-3. **Appealed or In Review with a follow-up due today or earlier:** largest balance first.
+3. **Appealed or In Review with a follow-up due today or earlier:** largest balance first. A filed claim with no follow-up date at all counts as due, so it can't drop out of sight; none in the sample.
 
-I read "Deadlines matter most; after that, the money still owed" as: every claim with an open deadline comes before claims whose appeal is already filed, and money orders the filed claims and breaks ties. Filed claims whose follow-up is in the future stay off today's list but appear under All claims. On the sample: 1 needs attention, 25 not yet appealed and 18 follow-ups due; 11 filed claims are waiting.
+I read "Deadlines matter most; after that, the money still owed" as: every claim with an open deadline comes before claims whose appeal is already filed, and money orders the filed claims and breaks ties. Filed claims whose follow-up is in the future stay off today's list but appear under All claims. Within "Needs attention", the largest balance comes first. Problems that depend on the money (a file saying Paid without payments to back it, a payment on a closed claim, an overpayment) are worked out on every request rather than stored, so they appear and clear as payments arrive. On the sample: 1 needs attention, 25 not yet appealed and 18 follow-ups due; 11 filed claims are waiting.
 
 **Money recovered.** Recovered means payments received, grouped by payment date, with months in Central time. Unmatched payments are shown separately so totals reconcile with deposits. Hospitals and payers with $0 recovered are still listed.
 
@@ -89,6 +97,7 @@ I read "Deadlines matter most; after that, the money still owed" as: every claim
 - Claim assignment and per-analyst queues; the sample has no assignment data, so the worklist is shared.
 - Import payer remittance files (835/ERA) directly, so payments don't depend on a CSV export.
 - Large imports as background jobs, Postgres instead of SQLite, and access limited per hospital.
+- Database migrations with Alembic. Today the schema is created on startup, so a schema change means starting from an empty database.
 - SSO with MFA, login rate limiting, and an admin screen to see and end active sessions.
 - An automated check that flags an AI summary contradicting the database (for example, "paid" while a balance is owed).
 - Ask the analysts whether deadlines should be grouped by week instead of in strict date order.
